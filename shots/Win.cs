@@ -44,6 +44,7 @@ public static class W {
     mouse_event(d,0,0,0,IntPtr.Zero); mouse_event(u,0,0,0,IntPtr.Zero);
     if(dbl){ System.Threading.Thread.Sleep(60); mouse_event(d,0,0,0,IntPtr.Zero); mouse_event(u,0,0,0,IntPtr.Zero);} }
   public static void CloseTitled(string t){ for(int i=0;i<5;i++){ var h=FindByTitle(t); if(h==IntPtr.Zero) return; PostMessage(h,0x0010,IntPtr.Zero,IntPtr.Zero); System.Threading.Thread.Sleep(500);} }
+  public static string CloseForeign(uint keep){ var sb=new StringBuilder(); EnumWindows((h,l)=>{ if(!IsWindowVisible(h)) return true; var t=new StringBuilder(256); GetWindowText(h,t,256); if(t.Length==0) return true; uint pid; GetWindowThreadProcessId(h,out pid); if(pid==keep) return true; string name=""; try{ name=System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; }catch{} if(name=="explorer"||name=="ShellExperienceHost"||name=="StartMenuExperienceHost"||name=="SearchHost"||name=="TextInputHost") return true; sb.Append(name+":"+t+"; "); PostMessage(h,0x0010,IntPtr.Zero,IntPtr.Zero); return true; },IntPtr.Zero); return sb.ToString(); }
   public static void Move(int x,int y){ SetCursorPos(x,y); }
   public static void Shot(string path,int w,int h){ using(var b=new Bitmap(w,h)){ using(var g=Graphics.FromImage(b)){ g.CopyFromScreen(0,0,0,0,new Size(w,h)); } b.Save(path, ImageFormat.Png);} }
 }

@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 7,
+  "schemaRevision": 0,
+  "writtenAtUtc": "2026-12-07T09:00:00.0000000+00:00",
+  "appVersion": "1.0.0",
+  "panels": [
+    {
+      "id": "a7a7a7a7-0000-0000-0000-000000000001",
+      "title": "Work",
+      "pageId": "default",
+      "geometry": {
+        "x": 40,
+        "y": 60,
+        "width": 300,
+        "height": 330,
+        "monitorDeviceId": null,
+        "windowState": "Normal",
+        "isRolledUp": false,
+        "isVisible": true,
+        "geometryMode": "LegacyFreeform",
+        "sizingMode": "Manual"
+      },
+      "appearance": {
+        "accentColor": "#3B82F6",
+        "surfaceOpacity": 0.8,
+        "surfaceStyle": "Ambient",
+        "textColor": "#DDDDDD",
+        "iconSize": 48,
+        "iconLayoutPolicy": "FixedGap"
+      },
+      "content": {
+        "viewMode": "Grid",
+        "contentFilter": "ShowAll",
+        "sortMode": "Manual",
+        "sourceFolderPath": null,
+        "filePaths": [
+          "C:\\Demo\\Work\\Projects",
+          "C:\\Demo\\Work\\Clients",
+          "C:\\Demo\\Work\\Q4 plan.docx",
+          "C:\\Demo\\Work\\Budget 2026.xlsx",
+          "C:\\Demo\\Work\\Contract.pdf",
+          "C:\\Demo\\Work\\notes.txt",
+          "C:\\Demo\\Work\\Archive",
+          "C:\\Demo\\Work\\assets.zip",
+          "C:\\Demo\\Work\\diagram.png"
+        ]
+      }
+    },
+    {
+      "id": "a7a7a7a7-0000-0000-0000-000000000002",
+      "title": "Dev tools",
+      "pageId": "default",
+      "geometry": {
+        "x": 370,
+        "y": 60,
+        "width": 300,
+        "height": 250,
+        "monitorDeviceId": null,
+        "windowState": "Normal",
+        "isRolledUp": false,
+        "isVisible": true,
+        "geometryMode": "LegacyFreeform",
+        "sizingMode": "Manual"
+      },
+      "appearance": {
+        "accentColor": "#06B6D4",
+        "surfaceOpacity": 0.8,
+        "surfaceStyle": "Ambient",
+        "textColor": "#DDDDDD",
+        "iconSize": 48,
+        "iconLayoutPolicy": "FixedGap"
+      },
+      "content": {
+        "viewMode": "Grid",
+        "contentFilter": "ShowAll",
+        "sortMode": "Manual",
+        "sourceFolderPath": null,
+        "filePaths": [
+          "C:\\Demo\\Tools\\Visual Studio.lnk",
+          "C:\\Demo\\Tools\\PowerShell.lnk",
+          "C:\\Demo\\Tools\\Command Prompt.lnk",
+          "C:\\Demo\\Tools\\Edge.lnk",
+          "C:\\Demo\\Tools\\Chrome.lnk",
+          "C:\\Demo\\Tools\\Firefox.lnk"
+        ]
+      }
+    },
+    {
+      "id": "a7a7a7a7-0000-0000-0000-000000000003",
+      "title": "Games",
+      "pageId": "default",
+      "geometry": {
+        "x": 370,
+        "y": 340,
+        "width": 300,
+        "height": 200,
+        "monitorDeviceId": null,
+        "windowState": "Normal",
+        "isRolledUp": true,
+        "isVisible": true,
+        "geometryMode": "LegacyFreeform",
+        "sizingMode": "Manual"
+      },
+      "appearance": {
+        "accentColor": "#A855F7",
+        "surfaceOpacity": 0.8,
+        "surfaceStyle": "Ambient",
+        "textColor": "#DDDDDD",
+        "iconSize": 48,
+        "iconLayoutPolicy": "FixedGap"
+      },
+      "content": {
+        "viewMode": "Grid",
+        "contentFilter": "ShowAll",
+        "sortMode": "Manual",
+        "sourceFolderPath": null,
+        "filePaths": [
+          "C:\\Demo\\Games\\Chess.lnk",
+          "C:\\Demo\\Games\\Solitaire.lnk",
+          "C:\\Demo\\Games\\Puzzle.lnk"
+        ]
+      }
+    },
+    {
+      "id": "a7a7a7a7-0000-0000-0000-000000000004",
+      "title": "Downloads",
+      "pageId": "default",
+      "geometry": {
+        "x": 700,
+        "y": 60,
+        "width": 280,
+        "height": 280,
+        "monitorDeviceId": null,
+        "windowState": "Normal",
+        "isRolledUp": false,
+        "isVisible": true,
+        "geometryMode": "LegacyFreeform",
+        "sizingMode": "Manual"
+      },
+      "appearance": {
+        "accentColor": "#F59E0B",
+        "surfaceOpacity": 0.8,
+        "surfaceStyle": "Ambient",
+        "textColor": "#DDDDDD",
+        "iconSize": 48,
+        "iconLayoutPolicy": "FixedGap"
+      },
+      "content": {
+        "viewMode": "List",
+        "contentFilter": "ShowAll",
+        "sortMode": "Manual",
+        "sourceFolderPath": "C:\\Demo\\Downloads",
+        "filePaths": []
+      }
+    },
+    {
+      "id": "a7a7a7a7-0000-0000-0000-000000000005",
+      "title": "Inbox",
+      "pageId": "default",
+      "geometry": {
+        "x": 700,
+        "y": 370,
+        "width": 280,
+        "height": 190,
+        "monitorDeviceId": null,
+        "windowState": "Normal",
+        "isRolledUp": false,
+        "isVisible": true,
+        "geometryMode": "LegacyFreeform",
+        "sizingMode": "Manual"
+      },
+      "appearance": {
+        "accentColor": "#22C55E",
+        "surfaceOpacity": 0.8,
+        "surfaceStyle": "Ambient",
+        "textColor": "#DDDDDD",
+        "iconSize": 48,
+        "iconLayoutPolicy": "FixedGap"
+      },
+      "content": {
+        "viewMode": "Grid",
+        "contentFilter": "ShowAll",
+        "sortMode": "Manual",
+        "sourceFolderPath": null,
+        "filePaths": [
+          "C:\\Demo\\Inbox\\Review notes.docx",
+          "C:\\Demo\\Inbox\\Spec v2.pdf"
+        ]
+      }
+    }
+  ],
+  "pages": {
+    "items": [
+      {
+        "id": "default"
+      }
+    ],
+    "currentPageId": "default"
+  },
+  "layoutSnapshots": [],
+  "systemIconsPanel": {
+    "isEnabled": false,
+    "showOnAllVirtualDesktops": false,
+    "iconSize": "Medium",
+    "anchorVirtualDesktopId": null,
+    "items": []
+  }
+}

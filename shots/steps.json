@@ -1,0 +1,6 @@
+[
+ {"shot":"00-desktop","wait":1000},
+ {"rclick":[200,75],"wait":1200,"shot":"01-title-menu"},
+ {"type":"{ESC}","wait":600},
+ {"move":[520,355],"wait":1500,"shot":"02-hover-rolled"}
+]

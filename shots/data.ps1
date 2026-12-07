@@ -16,9 +16,13 @@ Lnk 'C:\Demo\Tools\Firefox.lnk' 'C:\Program Files\Mozilla Firefox\firefox.exe'
 Lnk 'C:\Demo\Games\Chess.lnk' "$env:WINDIR\System32\mmc.exe"
 Lnk 'C:\Demo\Games\Solitaire.lnk' "$env:WINDIR\System32\charmap.exe"
 Lnk 'C:\Demo\Games\Puzzle.lnk' "$env:WINDIR\System32\magnify.exe"
-$root = Join-Path $env:LOCALAPPDATA 'DesktopOrganizer'
+$root = Join-Path $env:LOCALAPPDATA 'DesktopOrganizer\State'
 New-Item -ItemType Directory -Force $root | Out-Null
 Copy-Item "$PSScriptRoot\state.json" (Join-Path $root 'application-state.json')
+# A clean desktop: no icons of the build machine.
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideIcons -Value 1
+Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 3
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 5 }
 # Wallpaper: a dark blue-violet gradient.
 Add-Type -AssemblyName System.Drawing
 $bmp = New-Object System.Drawing.Bitmap 1024, 768

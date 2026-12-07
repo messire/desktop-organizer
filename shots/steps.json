@@ -1,6 +1,34 @@
 [
- {"shot":"00-desktop","wait":1000},
- {"rclick":[200,75],"wait":1200,"shot":"01-title-menu"},
- {"type":"{ESC}","wait":600},
- {"move":[520,355],"wait":1500,"shot":"02-hover-rolled"}
+ {
+  "shot": "00-desktop",
+  "wait": 1000
+ },
+ {
+  "rclick": [
+   150,
+   40
+  ],
+  "wait": 1200,
+  "shot": "01-title-menu"
+ },
+ {
+  "click": [
+   240,
+   90
+  ],
+  "wait": 2500,
+  "shot": "02-customize"
+ },
+ {
+  "type": "{ESC}",
+  "wait": 800
+ },
+ {
+  "move": [
+   494,
+   318
+  ],
+  "wait": 1500,
+  "shot": "03-hover-rolled"
+ }
 ]

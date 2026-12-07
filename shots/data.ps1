@@ -4,9 +4,10 @@ foreach ($f in 'Q4 plan.docx','Budget 2026.xlsx','Contract.pdf','notes.txt','ass
 foreach ($f in 'Review notes.docx','Spec v2.pdf') { Set-Content "C:\Demo\Inbox\$f" 'x' }
 foreach ($f in 'setup-1.0.zip','invoice-1123.pdf','screenshot 01.png','screenshot 02.png','CV_draft.docx','readme.txt','report-nov.xlsx') { Set-Content "C:\Demo\Downloads\$f" 'x' }
 $ws = New-Object -ComObject WScript.Shell
-function Lnk($path, $target) { if (-not (Test-Path $target)) { Write-Host "missing $target"; $target = "$env:WINDIR\System32\notepad.exe" }; $s = $ws.CreateShortcut($path); $s.TargetPath = $target; $s.Save() }
-$vs = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\2022\*\Common7\IDE\devenv.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-Lnk 'C:\Demo\Tools\Visual Studio.lnk' ($vs.FullName)
+function Lnk($path, $target) { if (-not $target -or -not (Test-Path $target)) { Write-Host "missing $target"; $target = "$env:WINDIR\System32\notepad.exe" }; $s = $ws.CreateShortcut($path); $s.TargetPath = $target; $s.Save() }
+$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property productPath
+Write-Host "vs: $vs"
+Lnk 'C:\Demo\Tools\Visual Studio.lnk' $vs
 Lnk 'C:\Demo\Tools\PowerShell.lnk' "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
 Lnk 'C:\Demo\Tools\Command Prompt.lnk' "$env:WINDIR\System32\cmd.exe"
 Lnk 'C:\Demo\Tools\Edge.lnk' 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'

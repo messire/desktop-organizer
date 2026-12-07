@@ -10,8 +10,7 @@ $p = Start-Process -FilePath $exe.FullName -PassThru
 Start-Sleep 12
 Get-Process SystemProperties* -ErrorAction SilentlyContinue | Stop-Process -Force
 [W]::CloseTitled('System Properties'); [W]::CloseTitled('Performance Options')
-Write-Host ('closed: ' + [W]::CloseForeign([uint32]$p.Id)); Start-Sleep 3
-Write-Host ('closed again: ' + [W]::CloseForeign([uint32]$p.Id)); Start-Sleep 2
+foreach($i in 1..4){ Write-Host ('closed: ' + [W]::CloseForeign([uint32]$p.Id)); Start-Sleep 5 }
 $steps = Get-Content "$PSScriptRoot\steps.json" -Raw | ConvertFrom-Json
 Run-Steps $steps
 [W]::Shot((Join-Path $Out 'zz-last.png'), [W]::GetSystemMetrics(0), [W]::GetSystemMetrics(1))

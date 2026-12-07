@@ -11,6 +11,7 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
@@ -42,6 +43,7 @@ public static class W {
     uint d = right?0x0008u:0x0002u, u = right?0x0010u:0x0004u;
     mouse_event(d,0,0,0,IntPtr.Zero); mouse_event(u,0,0,0,IntPtr.Zero);
     if(dbl){ System.Threading.Thread.Sleep(60); mouse_event(d,0,0,0,IntPtr.Zero); mouse_event(u,0,0,0,IntPtr.Zero);} }
+  public static void CloseTitled(string t){ for(int i=0;i<5;i++){ var h=FindByTitle(t); if(h==IntPtr.Zero) return; PostMessage(h,0x0010,IntPtr.Zero,IntPtr.Zero); System.Threading.Thread.Sleep(500);} }
   public static void Move(int x,int y){ SetCursorPos(x,y); }
   public static void Shot(string path,int w,int h){ using(var b=new Bitmap(w,h)){ using(var g=Graphics.FromImage(b)){ g.CopyFromScreen(0,0,0,0,new Size(w,h)); } b.Save(path, ImageFormat.Png);} }
 }

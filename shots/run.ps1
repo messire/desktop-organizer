@@ -8,6 +8,7 @@ Write-Host ("screen " + [W]::GetSystemMetrics(0) + "x" + [W]::GetSystemMetrics(1
 $exe = Get-ChildItem -Recurse 'src\DesktopOrganizer.UI\bin\Release' -Filter 'DesktopOrganizer.UI.exe' | Select-Object -First 1
 $p = Start-Process -FilePath $exe.FullName -PassThru
 Start-Sleep 12
+[W]::CloseTitled('System Properties'); Start-Sleep 2
 $steps = Get-Content "$PSScriptRoot\steps.json" -Raw | ConvertFrom-Json
 Run-Steps $steps
 [W]::Shot((Join-Path $Out 'zz-last.png'), [W]::GetSystemMetrics(0), [W]::GetSystemMetrics(1))

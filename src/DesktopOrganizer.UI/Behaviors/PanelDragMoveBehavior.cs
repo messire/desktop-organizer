@@ -555,6 +555,10 @@ public sealed class PanelDragMoveBehavior
             var expanded = WorkspaceGridPlacement.ExpandedBounds(current.TopLeft, current.Size, _getModel());
             var dropped = PanelDragPipeline.ResolveGridDrop(current, state, _dragObstacles, expanded.Size);
 
+            // Same GridSize lattice the restore path re-aligns to (WindowManager.NormalizeGridAlignedToGridSize):
+            // without it a drop saved on the 8 DIP unit moved by 4-8 DIP on the next start.
+            dropped = PanelDragPipeline.AlignDropToGridSize(dropped, state, _dragObstacles, expanded.Size, _appSettings.GridSize);
+
             // Committed through the single geometry writer (plan §1.5) so Window.Left/Top and
             // ChildWindowModel.Position are written as one guarded act. Position only: a move never
             // changes the panel's size, and its span is already whatever the resolver validated.

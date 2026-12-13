@@ -281,7 +281,8 @@
                     -->
                     <controls:AdaptiveIconGridPanel UseLayoutRounding="True"
                         LayoutPolicy="{Binding DataContext.Model.IconLayoutPolicy, RelativeSource={RelativeSource AncestorType=Window}}"
-                        CapacityWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"/>
+                        CapacityWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                        CapacityHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"/>
                 </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>

@@ -308,4 +308,53 @@ public static class AdaptiveGridLayout
     /// <returns>The snapped length — always the <see cref="Extent"/> of at least one cell.</returns>
     public static double SnapExtent(double extent, double cell, double gap, double edgePadding)
         => Extent(CountForExtent(extent, cell, gap, edgePadding), cell, gap, edgePadding);
+
+    /// <summary>
+    /// Picks the column count for a panel whose vertical scrollbar is shown "Auto", so the result does
+    /// not depend on whether that scrollbar happened to be visible on the previous layout pass.
+    /// </summary>
+    /// <remarks>
+    /// The viewport width a panel is measured with shrinks by the scrollbar's width while the scrollbar is
+    /// visible. Read naively, that makes two layouts self-consistent at once: one row without a scrollbar,
+    /// and one column fewer with a wrapped row and a scrollbar (which is what narrows the viewport in the
+    /// first place). Which one a panel showed depended on how it got there: right after start it could
+    /// land on the wrapped one, and a resize then flipped it back. This resolves the tie towards the
+    /// layout without a scrollbar: when the stable width (the scroll viewer's full width, scrollbar
+    /// included) fits more columns than <paramref name="availableWidth"/> AND those columns make the
+    /// content fit <paramref name="stableViewportHeight"/>, the scrollbar is not needed and that larger
+    /// count is used, so the scroll viewer hides its scrollbar on the same pass. In every other case the
+    /// count from <paramref name="availableWidth"/> is kept as it was.
+    /// </remarks>
+    /// <param name="itemCount">The number of items laid out.</param>
+    /// <param name="availableWidth">The width this layout pass was handed (narrower while a scrollbar is visible).</param>
+    /// <param name="stableWidth">The scroll viewer's own width, which does not shrink with its scrollbar; <c>NaN</c> when unknown.</param>
+    /// <param name="stableViewportHeight">The scroll viewer's own height; <c>NaN</c> when unknown.</param>
+    /// <param name="cell">The cell width.</param>
+    /// <param name="rowHeight">The cell height.</param>
+    /// <param name="minGap">The minimum gap between cells.</param>
+    /// <param name="edgePadding">The horizontal edge padding (<c>m</c>).</param>
+    /// <param name="verticalEdgePadding">The vertical edge padding (<c>m_v</c>).</param>
+    /// <returns>The column count to lay out with, always at least <c>1</c>.</returns>
+    public static int StableRowCapacity(
+        int itemCount,
+        double availableWidth,
+        double stableWidth,
+        double stableViewportHeight,
+        double cell,
+        double rowHeight,
+        double minGap,
+        double edgePadding,
+        double verticalEdgePadding)
+    {
+        var capacity = RowCapacity(availableWidth, cell, minGap, edgePadding);
+
+        if (!double.IsFinite(stableWidth) || !double.IsFinite(stableViewportHeight)) return capacity;
+        if (stableWidth <= availableWidth) return capacity;
+
+        var wider = RowCapacity(stableWidth, cell, minGap, edgePadding);
+        if (wider <= capacity) return capacity;
+
+        var height = Extent(RowCount(itemCount, wider), rowHeight, minGap, verticalEdgePadding);
+        return height <= stableViewportHeight + LayoutTolerance ? wider : capacity;
+    }
 }

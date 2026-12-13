@@ -5,6 +5,8 @@ Versions follow SemVer: patch for fixes only, minor for backward-compatible feat
 ## [Unreleased]
 - Released under the MIT License; source published on GitHub.
 - Autostart honours the Task Manager "StartupApproved" flag; Debug builds no longer register autostart.
+- Panels with "Grid size" set no longer shift by 4–8 px after a restart: a dropped or resized panel lands on the same grid the restore uses.
+- Icons in a panel no longer wrap into a second row with a scrollbar after start when they fit in one row.
 
 ## [1.0.0] — 2026-10-11
 - Microsoft Store build (MSIX) with its own storage folder and autostart through Windows Settings.

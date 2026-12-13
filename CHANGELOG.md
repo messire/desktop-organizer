@@ -3,6 +3,8 @@
 Versions follow SemVer: patch for fixes only, minor for backward-compatible features, major for breaking changes such as a `schemaVersion` bump (rule: [CLAUDE.md → Версии](CLAUDE.md)).
 
 ## [Unreleased]
+
+## [1.0.1] — 2026-12-14
 - Released under the MIT License; source published on GitHub.
 - Autostart honours the Task Manager "StartupApproved" flag; Debug builds no longer register autostart.
 - Panels with "Grid size" set no longer shift by 4–8 px after a restart: a dropped or resized panel lands on the same grid the restore uses.

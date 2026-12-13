@@ -154,8 +154,8 @@ public static class PanelDragPipeline
     /// Uses the same commensurability gate (<paramref name="gridSize"/> is a whole multiple of
     /// <see cref="WorkspaceGridMetrics.UnitSize"/>) and the same <see cref="GridSizeNormalizer.Normalize"/>
     /// call against the same work area, so the restore path finds nothing left to change. Anti-overlap
-    /// stays last and is never pierced: when the coarser position would create an overlap the drop
-    /// returned by the grid pipeline is kept as it is.
+    /// stays last and is never pierced: when the coarser position would overlap another panel or close the
+    /// <see cref="PanelGridState.Gap"/> clearance to it, the drop returned by the grid pipeline is kept as it is.
     /// </remarks>
     /// <param name="dropped">The rectangle <see cref="ResolveGridDrop(Rect,PanelGridState,IReadOnlyList{Rect},Size)"/> returned.</param>
     /// <param name="state">The resolved grid state for this panel (supplies the work area).</param>
@@ -176,7 +176,13 @@ public static class PanelDragPipeline
         var aligned = new Rect(normalized.X, normalized.Y, dropped.Width, dropped.Height);
         if (aligned.TopLeft == dropped.TopLeft) return dropped;
 
-        return PanelCollision.CreatesNewOverlap(dropped, aligned, obstacles) ? dropped : aligned;
+        // Gap-aware, like ClampHardWall: the coarser position must not eat the clearance the drop kept.
+        var gap = Math.Max(0d, state.Gap);
+        var before = dropped;
+        var after = aligned;
+        before.Inflate(gap, gap);
+        after.Inflate(gap, gap);
+        return PanelCollision.CreatesNewOverlap(before, after, obstacles) ? dropped : aligned;
     }
 
     /// <summary>

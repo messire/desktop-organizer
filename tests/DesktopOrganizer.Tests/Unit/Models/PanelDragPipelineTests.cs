@@ -775,7 +775,20 @@ public class PanelDragPipelineTests
     {
         var state = State(new Rect(0, 0, 1920, 1040));
         var dropped = new Rect(1224, 200, 336, 120);
-        Rect[] obstacles = [new Rect(1224, 72, 336, 124)];
+        Rect[] obstacles = [new Rect(1224, 72, 336, 120)];
+
+        Assert.Equal(dropped, PanelDragPipeline.AlignDropToGridSize(dropped, state, obstacles, dropped.Size, 24));
+    }
+
+    /// <summary>
+    /// Verifies that the coarser lattice never closes the gap the grid drop kept to a neighbour.
+    /// </summary>
+    [Fact]
+    public void AlignDropToGridSize_WouldCloseTheGapToANeighbour_KeepsTheDrop()
+    {
+        var state = State(new Rect(0, 0, 1920, 1040));
+        var dropped = new Rect(136, 240, 120, 120);
+        Rect[] obstacles = [new Rect(264, 240, 120, 120)];
 
         Assert.Equal(dropped, PanelDragPipeline.AlignDropToGridSize(dropped, state, obstacles, dropped.Size, 24));
     }

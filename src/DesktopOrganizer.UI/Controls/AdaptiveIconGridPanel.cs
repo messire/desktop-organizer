@@ -176,6 +176,22 @@ public sealed class AdaptiveIconGridPanel : Panel
             FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsArrange),
         IsNaNOrNonNegativeDouble);
 
+    /// <summary>
+    /// The owning scroll viewer's own height (its viewport height: horizontal scrolling is disabled in
+    /// <c>GridViewTemplate</c>), bound the same way as <see cref="CapacityWidthProperty"/>. Together with
+    /// <see cref="CapacityWidth"/> it lets <see cref="IconLayoutPolicy.LegacyStretch"/> tell whether the
+    /// items would fit without a vertical scrollbar, see <see cref="AdaptiveGridLayout.StableRowCapacity"/>.
+    /// Default <see cref="double.NaN"/> (unbound) keeps the previous behaviour.
+    /// </summary>
+    public static readonly DependencyProperty CapacityHeightProperty = DependencyProperty.Register(
+        nameof(CapacityHeight),
+        typeof(double),
+        typeof(AdaptiveIconGridPanel),
+        new FrameworkPropertyMetadata(
+            double.NaN,
+            FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsArrange),
+        IsNaNOrNonNegativeDouble);
+
     /// <summary>Gets or sets the minimum gap between adjacent cells (<c>pmin</c>/<c>pmin_v</c>).</summary>
     public double MinGap
     {
@@ -210,6 +226,13 @@ public sealed class AdaptiveIconGridPanel : Panel
     {
         get => (double)GetValue(CapacityWidthProperty);
         set => SetValue(CapacityWidthProperty, value);
+    }
+
+    /// <summary>Gets or sets the scroll viewer's own height. See <see cref="CapacityHeightProperty"/>'s doc comment.</summary>
+    public double CapacityHeight
+    {
+        get => (double)GetValue(CapacityHeightProperty);
+        set => SetValue(CapacityHeightProperty, value);
     }
 
     /// <summary>
@@ -273,8 +296,7 @@ public sealed class AdaptiveIconGridPanel : Panel
         }
         else
         {
-            var availableForCapacity = ResolveAvailableForCapacity(availableSize.Width, reservedScrollBar);
-            rowCapacity = AdaptiveGridLayout.RowCapacity(availableForCapacity, cell, minGap, m);
+            rowCapacity = ResolveRowCapacity(children.Count, availableSize.Width, reservedScrollBar, cell, rowHeight, minGap, m, mv);
             width = availableSize.Width;
         }
 
@@ -327,8 +349,7 @@ public sealed class AdaptiveIconGridPanel : Panel
         // Fix-cycle 2 CRITICAL-1: resolved via CapacityWidth (ResolveAvailableForCapacity), not a direct
         // subtraction from finalSize.Width — see that method's doc comment.
         var reservedScrollBar = GridMetrics.ReservedVerticalScrollBarWidth(LayoutPolicy, SystemParameters.VerticalScrollBarWidth);
-        var availableForCapacity = ResolveAvailableForCapacity(finalSize.Width, reservedScrollBar);
-        var rowCapacity = AdaptiveGridLayout.RowCapacity(availableForCapacity, cell, minGap, m);
+        var rowCapacity = ResolveRowCapacity(children.Count, finalSize.Width, reservedScrollBar, cell, rowHeight, minGap, m, mv);
         var rowCount = AdaptiveGridLayout.RowCount(children.Count, rowCapacity);
 
         var index = 0;
@@ -380,6 +401,32 @@ public sealed class AdaptiveIconGridPanel : Panel
     /// same defense-in-depth already applied to the panel's <see langword="double"/> DPs above.
     /// </summary>
     private static bool IsDefinedIconLayoutPolicy(object value) => value is IconLayoutPolicy policy && Enum.IsDefined(policy);
+
+    /// <summary>
+    /// The column count for this pass: <see cref="IconLayoutPolicy.FixedGap"/> through
+    /// <see cref="ResolveAvailableForCapacity"/>, <see cref="IconLayoutPolicy.LegacyStretch"/> through
+    /// <see cref="AdaptiveGridLayout.StableRowCapacity"/>.
+    /// </summary>
+    /// <param name="itemCount">The number of children.</param>
+    /// <param name="rawWidth">The width WPF handed this pass.</param>
+    /// <param name="reservedScrollBar">The FixedGap scrollbar reservation (<c>0</c> for LegacyStretch).</param>
+    /// <param name="cell">The cell width.</param>
+    /// <param name="rowHeight">The cell height.</param>
+    /// <param name="minGap">The minimum gap.</param>
+    /// <param name="m">The horizontal edge padding.</param>
+    /// <param name="mv">The vertical edge padding.</param>
+    /// <returns>The column count, at least <c>1</c>.</returns>
+    private int ResolveRowCapacity(
+        int itemCount, double rawWidth, double reservedScrollBar, double cell, double rowHeight, double minGap, double m, double mv)
+    {
+        // FixedGap already reserves the scrollbar against the stable CapacityWidth, so its column count
+        // never depends on the scrollbar. LegacyStretch reads the raw, scrollbar-narrowed width; resolve
+        // its two self-consistent layouts towards the one without a scrollbar (StableRowCapacity).
+        if (reservedScrollBar > 0d)
+            return AdaptiveGridLayout.RowCapacity(ResolveAvailableForCapacity(rawWidth, reservedScrollBar), cell, minGap, m);
+
+        return AdaptiveGridLayout.StableRowCapacity(itemCount, rawWidth, CapacityWidth, CapacityHeight, cell, rowHeight, minGap, m, mv);
+    }
 
     /// <summary>
     /// Resolves the width <see cref="AdaptiveGridLayout.RowCapacity"/> is computed against (fix-cycle 2

@@ -143,6 +143,49 @@ public static class PanelDragPipeline
     }
 
     /// <summary>
+    /// Re-aligns an already resolved grid-aligned drop (<see cref="ResolveGridDrop(Rect,PanelGridState,IReadOnlyList{Rect},Size)"/>)
+    /// onto the coarser <c>IAppSettings.GridSize</c> lattice, exactly the way the restore path
+    /// (<c>WindowManager.NormalizeGridAlignedToGridSize</c>) re-aligns the same panel on the next start.
+    /// </summary>
+    /// <remarks>
+    /// Without this step a drop lands on the workspace grid's own 8 DIP unit while the restore path
+    /// quantises to <paramref name="gridSize"/> (for example 24): the panel was saved where the user left
+    /// it and then moved by 4-8 DIP on every start, so a corrected position never survived a restart.
+    /// Uses the same commensurability gate (<paramref name="gridSize"/> is a whole multiple of
+    /// <see cref="WorkspaceGridMetrics.UnitSize"/>) and the same <see cref="GridSizeNormalizer.Normalize"/>
+    /// call against the same work area, so the restore path finds nothing left to change. Anti-overlap
+    /// stays last and is never pierced: when the coarser position would overlap another panel or close the
+    /// <see cref="PanelGridState.Gap"/> clearance to it, the drop returned by the grid pipeline is kept as it is.
+    /// </remarks>
+    /// <param name="dropped">The rectangle <see cref="ResolveGridDrop(Rect,PanelGridState,IReadOnlyList{Rect},Size)"/> returned.</param>
+    /// <param name="state">The resolved grid state for this panel (supplies the work area).</param>
+    /// <param name="obstacles">The other live panels' rectangles.</param>
+    /// <param name="expandedSizeForClamp">The panel's expanded size, as passed to <see cref="ResolveGridDrop(Rect,PanelGridState,IReadOnlyList{Rect},Size)"/>.</param>
+    /// <param name="gridSize">The current <c>IAppSettings.GridSize</c>.</param>
+    /// <returns>The rectangle to commit (same size as <paramref name="dropped"/>).</returns>
+    public static Rect AlignDropToGridSize(
+        Rect dropped, PanelGridState state, IReadOnlyList<Rect> obstacles, Size expandedSizeForClamp, int gridSize)
+    {
+        ArgumentNullException.ThrowIfNull(obstacles);
+
+        if (gridSize <= 1 || gridSize % (int)WorkspaceGridMetrics.UnitSize != 0) return dropped;
+
+        var normalized = GridSizeNormalizer.Normalize(
+            new Rect(dropped.TopLeft, expandedSizeForClamp), gridSize, expandedSizeForClamp, state.WorkArea);
+
+        var aligned = new Rect(normalized.X, normalized.Y, dropped.Width, dropped.Height);
+        if (aligned.TopLeft == dropped.TopLeft) return dropped;
+
+        // Gap-aware, like ClampHardWall: the coarser position must not eat the clearance the drop kept.
+        var gap = Math.Max(0d, state.Gap);
+        var before = dropped;
+        var after = aligned;
+        before.Inflate(gap, gap);
+        after.Inflate(gap, gap);
+        return PanelCollision.CreatesNewOverlap(before, after, obstacles) ? dropped : aligned;
+    }
+
+    /// <summary>
     /// The ADR-017 «твёрдая стена», gap-aware: delegates to
     /// <see cref="PanelCollision.ClampAgainstObstacles(Rect,double,double,IReadOnlyList{Rect},double)"/>
     /// (which keeps <paramref name="gap"/> DIP of clearance from every obstacle it stops against) and then

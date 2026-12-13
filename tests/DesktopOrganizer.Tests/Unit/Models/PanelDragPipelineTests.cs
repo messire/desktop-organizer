@@ -719,6 +719,80 @@ public class PanelDragPipelineTests
         Assert.Equal(state, retargeted);
     }
 
+    // ── AlignDropToGridSize (GridSize lattice shared with the restore path) ──────────────────────
+
+    /// <summary>
+    /// Verifies that a drop on the 8 DIP unit is re-aligned onto the GridSize lattice (24), so the restore
+    /// path that quantises to GridSize finds nothing to move on the next start.
+    /// </summary>
+    [Fact]
+    public void AlignDropToGridSize_CommensurateGridSize_SnapsToTheGridSizeLattice()
+    {
+        var state = State(new Rect(0, 0, 1920, 1040));
+        var dropped = new Rect(1224, 200, 336, 120);
+
+        var aligned = PanelDragPipeline.AlignDropToGridSize(dropped, state, [], dropped.Size, 24);
+
+        Assert.Equal(new Rect(1224, 192, 336, 120), aligned);
+    }
+
+    /// <summary>
+    /// Verifies that the drop agrees with <see cref="GridSizeNormalizer.Normalize"/>, the call the restore
+    /// path makes, so a saved drop is a fixed point of the restore normalisation.
+    /// </summary>
+    [Fact]
+    public void AlignDropToGridSize_ResultIsAFixedPointOfTheRestoreNormalisation()
+    {
+        var state = State(new Rect(0, 0, 1920, 1040));
+        var dropped = new Rect(648, 472, 528, 192);
+
+        var aligned = PanelDragPipeline.AlignDropToGridSize(dropped, state, [], dropped.Size, 24);
+        var restored = GridSizeNormalizer.Normalize(aligned, 24, new Size(0, 0), state.WorkArea);
+
+        Assert.Equal(aligned.TopLeft, restored.TopLeft);
+    }
+
+    /// <summary>
+    /// Verifies that a GridSize that is not a whole multiple of the unit (or no grid at all) leaves the drop alone.
+    /// </summary>
+    /// <param name="gridSize">The GridSize setting.</param>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(22)]
+    public void AlignDropToGridSize_IncommensurateOrNoGrid_IsANoOp(int gridSize)
+    {
+        var state = State(new Rect(0, 0, 1920, 1040));
+        var dropped = new Rect(1224, 200, 336, 120);
+
+        Assert.Equal(dropped, PanelDragPipeline.AlignDropToGridSize(dropped, state, [], dropped.Size, gridSize));
+    }
+
+    /// <summary>
+    /// Verifies that the coarser lattice never pierces another panel: anti-overlap stays last.
+    /// </summary>
+    [Fact]
+    public void AlignDropToGridSize_WouldOverlapAnotherPanel_KeepsTheDrop()
+    {
+        var state = State(new Rect(0, 0, 1920, 1040));
+        var dropped = new Rect(1224, 200, 336, 120);
+        Rect[] obstacles = [new Rect(1224, 72, 336, 120)];
+
+        Assert.Equal(dropped, PanelDragPipeline.AlignDropToGridSize(dropped, state, obstacles, dropped.Size, 24));
+    }
+
+    /// <summary>
+    /// Verifies that the coarser lattice never closes the gap the grid drop kept to a neighbour.
+    /// </summary>
+    [Fact]
+    public void AlignDropToGridSize_WouldCloseTheGapToANeighbour_KeepsTheDrop()
+    {
+        var state = State(new Rect(0, 0, 1920, 1040));
+        var dropped = new Rect(136, 240, 120, 120);
+        Rect[] obstacles = [new Rect(264, 240, 120, 120)];
+
+        Assert.Equal(dropped, PanelDragPipeline.AlignDropToGridSize(dropped, state, obstacles, dropped.Size, 24));
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
     private static PanelGridState State(Rect? workArea = null, string? deviceId = Display1)
     {

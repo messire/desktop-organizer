@@ -3,6 +3,8 @@
 Versions follow SemVer: patch for fixes only, minor for backward-compatible features, major for breaking changes such as a `schemaVersion` bump (rule: [CLAUDE.md → Версии](CLAUDE.md)).
 
 ## [Unreleased]
+- Update channels: Stable (default) and Preview in Settings → About. Preview also offers pre-release builds.
+- "Install" downloads the release, checks its SHA-256 and updates the app in place; from a preview build, switching to Stable offers a rollback to the latest stable release.
 - Released under the MIT License; source published on GitHub.
 - Autostart honours the Task Manager "StartupApproved" flag; Debug builds no longer register autostart.
 - Panels with "Grid size" set no longer shift by 4–8 px after a restart: a dropped or resized panel lands on the same grid the restore uses.

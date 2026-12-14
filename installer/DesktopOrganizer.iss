@@ -25,7 +25,17 @@
 ; fresh, i.e. this script must be compiled via build.ps1 (publish, then ISCC),
 ; not by opening it in the IDE and hitting Build on a stale/missing publish.
 #define MyAppVersionRaw GetVersionNumbersString(MyAppExePath)
-#define MyAppVersion Copy(MyAppVersionRaw, 1, Len(MyAppVersionRaw) - 2)
+; ADR-052 (update channels): the user-facing version is the exe's ProductVersion string
+; (= the .NET InformationalVersion, e.g. "1.2.0-preview.1+<sha>"), not the numeric FILEVERSION above —
+; FILEVERSION drops a pre-release suffix, so a preview and the stable release of the same X.Y.Z would
+; otherwise get the same AppVersion and the same Setup file name. Build metadata after "+" is cut off.
+; MyAppVersionRaw stays the numeric 4-part version for VersionInfoVersion below.
+#define MyAppProductVersion GetStringFileInfo(MyAppExePath, "ProductVersion")
+#if Pos("+", MyAppProductVersion) > 0
+  #define MyAppVersion Copy(MyAppProductVersion, 1, Pos("+", MyAppProductVersion) - 1)
+#else
+  #define MyAppVersion MyAppProductVersion
+#endif
 ; Generated once for this app — do not change between releases, or Windows
 ; will treat upgrades as a different application (no clean upgrade/uninstall).
 ; No braces here: the {{ ... } escaping is done directly on the AppId= line below,
@@ -72,6 +82,9 @@ AppCopyright=Copyright (c) 2024-2026 khagen
 ; Setup.exe/uninstall.exe's own Win32 version resource (separate from the app exe's, which gets the same
 ; values straight from Directory.Build.props's <Company>/<Product>).
 VersionInfoCompany=khagendev
+; Numeric 4-part version of Setup.exe's own resource (AppVersion above may carry a "-preview.N" suffix,
+; which a Win32 version resource cannot hold).
+VersionInfoVersion={#MyAppVersionRaw}
 VersionInfoProductName={#MyAppName}
 ; Windows 10/11 only (release-polish 1.0) — matches the app's actual net8.0-windows/WPF requirements;
 ; refuses to run Setup on anything older instead of failing later at first launch.

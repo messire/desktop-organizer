@@ -110,6 +110,16 @@ public interface IAppSettings
     string Language { get; set; }
 
     /// <summary>
+    /// Which GitHub Releases "Check for updates" considers (ADR-052): <c>"Stable"</c> (default) or
+    /// <c>"Preview"</c>, serialised as the <see cref="DesktopOrganizer.Services.Abstractions.UpdateChannel"/>
+    /// member name. Parse with <see cref="DesktopOrganizer.Services.Abstractions.UpdateChannelParser.ParseOrStable"/>,
+    /// which never throws and treats any unrecognised value as Stable. Added 2026-12-14 with the user's
+    /// explicit permission to extend the frozen <c>user.config</c> contour; nothing in the versioned JSON
+    /// application-state document changed alongside it.
+    /// </summary>
+    string UpdateChannel { get; set; }
+
+    /// <summary>
     /// <see langword="true"/> when the user has fixed the current panel geometry ("Lock layout",
     /// Fences-parity, docs/PLANS/phase-6-edit-layout-ux.md §1 D-3). Blocks panel move/resize and entry
     /// into <see cref="DesktopOrganizer.UI.Services.ILayoutEditModeService.Mode"/>'s

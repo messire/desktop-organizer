@@ -1362,6 +1362,38 @@ identity проверяются вручную на Windows 11 (сценарий
 
 ---
 
+## Панель системного монитора (2026-12-14)
+
+Rainmeter-подобный монитор (часы, диски, CPU по ядрам, сеть, top-10 CPU/GPU/RAM, LAN/WAN IP, ping, карта мира) как отдельный
+тип окна на рабочем столе, по одному на страницу; не фаза паритета с Fences. Ветка `claude/project-thread-jobbdv`. План:
+[docs/PLANS/system-monitor-plan.md](PLANS/system-monitor-plan.md), результаты gate G0:
+[docs/PLANS/system-monitor-g0-results.md](PLANS/system-monitor-g0-results.md), решение:
+[ADR-051](../adr/ADR-051-system-monitor-panel.md) (amends ADR-024: ревизия 1).
+
+**Решения пользователя 2026-12-14:** модуль внутри приложения (не отдельный процесс); одно новое persisted-поле
+`pages.items[].systemMonitor` через `schemaRevision` 0 → 1 (явное поштучное разрешение; `schemaVersion` остаётся 7, без миграции).
+
+- [x] **Stage 0 — замер `tools/sysmon-probe`, gate G0.** Сэмплеры 0.015 % CPU, рендер ≤0.04 %, Rainmeter-скин пользователя — 1.2 % CPU /
+      90 МБ private. Решения G0: GPU — PDH «GPU Engine» (D3DKMT отказал на build 26300), рендер — in-proc layered-окно. ADR-051 D-8, D-6.
+- [x] **P1 — нативка и сэмплеры.** `ISystemMetricsApi`/`SystemMetricsApi` + `Tools/SystemMetrics/*Sampler` (CPU по ядрам,
+      процессы, GPU PDH, сеть, диски, ping, LAN IP); без WMI/`PerformanceCounter`/`Process.GetProcesses`. ADR-051 D-1, D-2.
+- [x] **P2 — сервис.** `SystemMetricsService` (demand-lease, спящий поток, double-buffer снапшот, без `Dispatcher`-постинга),
+      `WanIpProvider` (`api.ipify.org`, выкл. по умолчанию), `IDisplayPowerMonitor`. ADR-051 D-3, D-4, D-7.
+- [x] **P3 — persistence ревизии 1.** `SystemMonitorStateDto` + `PageStateDto.SystemMonitor`, `CurrentSchemaRevision = 1`, golden
+      `v7-r1-full.json`, миграции нет. ADR-051 D-9; поправка ADR-024.
+- [x] **P4 — UI.** `SystemMonitorWindow` (не `ChildWindow`), `SystemMonitorManager` (пауза: страница/блокировка/дисплей),
+      `SystemMonitorSurface` (`DrawingVisual` на блок, перерисовка только изменившихся), карта Natural Earth
+      (`THIRD_PARTY_NOTICES.md`), раздел настроек `SystemMonitorSection`, ресурсы локализации. ADR-051 D-5, D-6, D-10.
+- [x] **P5 — тесты.** Сэмплеры на фейковом `ISystemMetricsApi`, ноль аллокаций в цикле, сервис (lease/сон/версии), round-trip
+      `systemMonitor` и r0↔r1 (`Extras`), менеджер (страницы/lease).
+- [x] **P6 — документация.** ADR-051, поправка ADR-024 (ревизия 1), индекс ADR, `CHANGELOG.md` `[Unreleased]`, `CLAUDE.md` (текущая ревизия).
+
+Релиз — **minor** (новая функция + revision-поле; CLAUDE.md «Версии»); номер версии без запроса не менялся. Manual verify (Windows
+10/11, не блокер): две страницы и переключение (CPU → ≈0), блокировка сессии/выключение дисплея, 16+ ядер, 2 монитора с разным
+DPI, открытие r1-файла сборкой r0, 10-минутный прогон `sysmon-probe` на рост private.
+
+---
+
 ## Сквозные задачи
 
 - [~] Тесты на новые сервисы: `FolderWatcherTests`, `PageManagerServiceTests`, `MonitorServiceTests` реализованы

@@ -45,6 +45,15 @@ public sealed class SystemMetricsSnapshot
     /// <summary>Gets a value indicating whether <see cref="TopGpu"/> holds a measured pass (it may be empty: idle GPU).</summary>
     public bool HasTopGpu { get; internal set; }
 
+    /// <summary>Gets a value indicating whether the machine's physical memory figures are measured (sampled with the process lists).</summary>
+    public bool HasMemory { get; private set; }
+
+    /// <summary>Gets the installed physical memory in bytes.</summary>
+    public long MemoryTotalBytes { get; private set; }
+
+    /// <summary>Gets the physical memory in use machine-wide (total minus available) in bytes.</summary>
+    public long MemoryUsedBytes { get; private set; }
+
     /// <summary>Gets the top processes by CPU share (value 0..1 of the machine).</summary>
     public SystemMetricsTopList TopCpu { get; } = new(TopCount);
 
@@ -117,6 +126,7 @@ public sealed class SystemMetricsSnapshot
         SetCpu(source.HasCpu, source.TotalCpuUsage, source.CoreUsage);
         HasTopCpu = source.HasTopCpu;
         TopCpu.CopyFrom(source.TopCpu);
+        SetMemory(source.HasMemory, source.MemoryTotalBytes, source.MemoryUsedBytes);
         HasTopRam = source.HasTopRam;
         TopRam.CopyFrom(source.TopRam);
         HasTopGpu = source.HasTopGpu;
@@ -141,6 +151,17 @@ public sealed class SystemMetricsSnapshot
         var n = Math.Min(cores.Length, MaxCores);
         cores[..n].CopyTo(_coreUsage);
         CoreCount = n;
+    }
+
+    /// <summary>Sets the physical-memory figures (service side).</summary>
+    /// <param name="has">Whether the figures were measured.</param>
+    /// <param name="total">Installed physical memory, bytes.</param>
+    /// <param name="used">Physical memory in use, bytes.</param>
+    internal void SetMemory(bool has, long total, long used)
+    {
+        HasMemory = has;
+        MemoryTotalBytes = has ? total : 0;
+        MemoryUsedBytes = has ? used : 0;
     }
 
     /// <summary>Sets the network section (service side).</summary>
@@ -207,6 +228,7 @@ public sealed class SystemMetricsSnapshot
         {
             HasTopCpu = false;
             HasTopRam = false;
+            SetMemory(false, 0, 0);
             TopCpu.Clear();
             TopRam.Clear();
         }

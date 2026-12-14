@@ -46,6 +46,7 @@ public class SystemMetricsSamplerAllocationTests
         Assert.Equal(0, MeasureAllocatedBytes(sut, () => AdvanceProcesses(processes)));
         Assert.True(sut.HasCpuValue);
         Assert.Equal(ProcessSampler.TopCount, sut.TopCpu.Count);
+        Assert.True(sut.HasMemory);
     }
 
     /// <summary>Network sampler, including the periodic interface-table rescan.</summary>

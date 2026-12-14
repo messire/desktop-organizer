@@ -216,12 +216,15 @@ public static class DiConfig
 
         // System monitor (docs/PLANS/system-monitor-plan.md): one window per page that has a monitor, created by the
         // manager through the factory (a NEW window per call) and leased metrics only while visible.
+        services.AddSingleton<ISessionLockNotifier>(_ =>
+            new SystemSessionLockNotifier(Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher));
         services.AddSingleton<ISystemMonitorManager>(sp =>
             new SystemMonitorManager(
                 sp.GetRequiredService<IPageManager>(),
                 sp.GetRequiredService<IApplicationStateService>(),
                 sp.GetRequiredService<ISystemMetricsService>(),
-                () => sp.GetRequiredService<SystemMonitorWindow>()));
+                () => sp.GetRequiredService<SystemMonitorWindow>(),
+                sp.GetRequiredService<ISessionLockNotifier>()));
         services.AddSingleton<SystemMonitorSettingsViewModel>();
         services.AddTransient<SystemMonitorWindow>(sp =>
             new SystemMonitorWindow(

@@ -28,6 +28,7 @@ internal sealed unsafe class FakeSystemMetricsApi : ISystemMetricsApi
     private int _logicalDrivesCalls;
     private int _diskFreeSpaceCalls;
     private int _adapterCalls;
+    private int _physicalMemoryCalls;
     private int _icmpCreateCalls;
     private int _throwFromProcessorPerformance;
 
@@ -67,6 +68,15 @@ internal sealed unsafe class FakeSystemMetricsApi : ISystemMetricsApi
     /// <summary>Gets or sets the logical drives.</summary>
     public FakeSystemMetricsDrive[] Drives { get; set; } = [];
 
+    /// <summary>Gets or sets the total physical memory <see cref="GetPhysicalMemory"/> reports.</summary>
+    public ulong MemoryTotalBytes { get; set; } = 16UL * 1024 * 1024 * 1024;
+
+    /// <summary>Gets or sets the available physical memory <see cref="GetPhysicalMemory"/> reports.</summary>
+    public ulong MemoryAvailableBytes { get; set; } = 4UL * 1024 * 1024 * 1024;
+
+    /// <summary>Gets or sets a value indicating whether <see cref="GetPhysicalMemory"/> fails.</summary>
+    public bool FailPhysicalMemory { get; set; }
+
     /// <summary>Gets a value indicating whether member calls are recorded in <see cref="CallLog"/> (allocates; off by default).</summary>
     public bool RecordCalls { get; set; }
 
@@ -94,6 +104,9 @@ internal sealed unsafe class FakeSystemMetricsApi : ISystemMetricsApi
     /// <summary>Gets the number of <see cref="GetDiskFreeSpace"/> calls.</summary>
     public int DiskFreeSpaceCalls => Volatile.Read(ref _diskFreeSpaceCalls);
 
+    /// <summary>Gets the number of <see cref="GetPhysicalMemory"/> calls.</summary>
+    public int PhysicalMemoryCalls => Volatile.Read(ref _physicalMemoryCalls);
+
     /// <summary>Gets the number of <see cref="GetAdaptersAddresses"/> calls.</summary>
     public int AdapterCalls => Volatile.Read(ref _adapterCalls);
 
@@ -103,7 +116,7 @@ internal sealed unsafe class FakeSystemMetricsApi : ISystemMetricsApi
     /// <summary>Gets the number of calls of every member together.</summary>
     public int TotalCalls =>
         ActiveProcessorCountCalls + ProcessorPerformanceCalls + ProcessInformationCalls + PdhOpenCalls
-        + InterfaceTableCalls + InterfaceEntryCalls + LogicalDrivesCalls + DiskFreeSpaceCalls + AdapterCalls + IcmpCreateCalls;
+        + InterfaceTableCalls + InterfaceEntryCalls + LogicalDrivesCalls + DiskFreeSpaceCalls + PhysicalMemoryCalls + AdapterCalls + IcmpCreateCalls;
 
     /// <summary>Gets a copy of the recorded member names in call order (needs <see cref="RecordCalls"/>).</summary>
     public string[] CallLog
@@ -353,6 +366,16 @@ internal sealed unsafe class FakeSystemMetricsApi : ISystemMetricsApi
 
             return false;
         }
+    }
+
+    /// <inheritdoc />
+    public bool GetPhysicalMemory(out ulong totalBytes, out ulong availableBytes)
+    {
+        Record(nameof(GetPhysicalMemory));
+        Interlocked.Increment(ref _physicalMemoryCalls);
+        totalBytes = FailPhysicalMemory ? 0 : MemoryTotalBytes;
+        availableBytes = FailPhysicalMemory ? 0 : MemoryAvailableBytes;
+        return !FailPhysicalMemory;
     }
 
     /// <inheritdoc />

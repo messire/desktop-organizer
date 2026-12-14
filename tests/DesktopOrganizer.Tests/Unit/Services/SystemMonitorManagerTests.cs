@@ -16,6 +16,7 @@ public class SystemMonitorManagerTests
 {
     private readonly FakePageManager _pages = new();
     private readonly FakeSystemMetricsLeases _metrics = new();
+    private readonly FakeSessionLockNotifier _lock = new();
     private readonly Mock<IApplicationStateService> _state = new();
     private readonly List<FakeSystemMonitorView> _views = [];
 
@@ -255,14 +256,93 @@ public class SystemMonitorManagerTests
         Assert.Equal(0, _metrics.ActiveLeases);
     }
 
+    /// <summary>Locking the session suspends the window and releases the lease; unlocking presents it and leases again.</summary>
+    [Fact]
+    public void SessionLock_ReleasesLease_UnlockReacquires()
+    {
+        _pages.Seed("default", new SystemMonitorState());
+        using var manager = CreateStarted();
+        var view = Assert.Single(_views);
+
+        _lock.Raise(true);
+
+        Assert.Equal(0, _metrics.ActiveLeases);
+        Assert.False(view.IsShown);
+        Assert.Equal(1, view.SuspendCount);
+        Assert.False(manager.HoldsLease("default"));
+        Assert.False(view.IsClosed);
+
+        _lock.Raise(false);
+
+        Assert.Single(_views);
+        Assert.True(view.IsShown);
+        Assert.Equal(1, _metrics.ActiveLeases);
+        Assert.Equal(2, _metrics.AcquireCount);
+    }
+
+    /// <summary>After unlock only the active page's monitor is leased again; the other page stays suspended.</summary>
+    [Fact]
+    public void SessionUnlock_ReacquiresOnlyActivePageMonitor()
+    {
+        _pages.Seed("default", new SystemMonitorState());
+        _pages.Add("p2", new SystemMonitorState());
+        using var manager = CreateStarted();
+        _pages.SwitchTo("p2");
+
+        _lock.Raise(true);
+        Assert.Equal(0, _metrics.ActiveLeases);
+        _lock.Raise(false);
+
+        Assert.Equal(1, _metrics.ActiveLeases);
+        Assert.True(manager.HoldsLease("p2"));
+        Assert.False(manager.HoldsLease("default"));
+        Assert.True(_views[1].IsShown);
+        Assert.False(_views[0].IsShown);
+    }
+
+    /// <summary>A page switch while locked leases nothing; repeated lock notifications do nothing more.</summary>
+    [Fact]
+    public void SessionLock_PageSwitchWhileLocked_DoesNotLease()
+    {
+        _pages.Seed("default", new SystemMonitorState());
+        _pages.Add("p2", new SystemMonitorState());
+        using var manager = CreateStarted();
+
+        _lock.Raise(true);
+        _lock.Raise(true);
+        _pages.SwitchTo("p2");
+
+        Assert.Equal(0, _metrics.ActiveLeases);
+        Assert.All(_views, v => Assert.False(v.IsShown));
+        Assert.Single(_views);
+    }
+
+    /// <summary>Disposing the manager unsubscribes from the lock notifier.</summary>
+    [Fact]
+    public void Dispose_UnsubscribesFromSessionLock()
+    {
+        _pages.Seed("default", new SystemMonitorState());
+        var manager = CreateStarted();
+        Assert.Equal(1, _lock.SubscriberCount);
+
+        manager.Dispose();
+
+        Assert.Equal(0, _lock.SubscriberCount);
+    }
+
     private SystemMonitorManager CreateStarted()
     {
-        var manager = new SystemMonitorManager(_pages, _state.Object, _metrics, () =>
-        {
-            var view = new FakeSystemMonitorView();
-            _views.Add(view);
-            return view;
-        });
+        var manager = new SystemMonitorManager(
+            _pages,
+            _state.Object,
+            _metrics,
+            () =>
+            {
+                var view = new FakeSystemMonitorView();
+                _views.Add(view);
+                return view;
+            },
+            _lock);
         manager.Start();
         return manager;
     }

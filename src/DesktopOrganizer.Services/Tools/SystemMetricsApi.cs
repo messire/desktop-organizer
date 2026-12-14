@@ -149,6 +149,17 @@ internal sealed unsafe partial class SystemMetricsApi : ISystemMetricsApi
     }
 
     /// <inheritdoc />
+    public bool GetPhysicalMemory(out ulong totalBytes, out ulong availableBytes)
+    {
+        MemoryStatusEx status = default;
+        status.Length = (uint)sizeof(MemoryStatusEx);
+        var ok = NativeMethods.GlobalMemoryStatusEx(&status);
+        totalBytes = ok ? status.TotalPhys : 0;
+        availableBytes = ok ? status.AvailPhys : 0;
+        return ok;
+    }
+
+    /// <inheritdoc />
     public uint GetAdaptersAddresses(uint family, uint flags, Span<byte> buffer, out uint requiredSize)
     {
         var size = (uint)buffer.Length;
@@ -241,6 +252,20 @@ internal sealed unsafe partial class SystemMetricsApi : ISystemMetricsApi
         public ulong OutOctets;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatusEx
+    {
+        public uint Length;
+        public uint MemoryLoad;
+        public ulong TotalPhys;
+        public ulong AvailPhys;
+        public ulong TotalPageFile;
+        public ulong AvailPageFile;
+        public ulong TotalVirtual;
+        public ulong AvailVirtual;
+        public ulong AvailExtendedVirtual;
+    }
+
     private static partial class NativeMethods
     {
         public const int SystemProcessInformationClass = 5;
@@ -265,6 +290,10 @@ internal sealed unsafe partial class SystemMetricsApi : ISystemMetricsApi
         [LibraryImport("Kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static partial bool GetDiskFreeSpaceExW(string directoryName, ulong* freeBytesAvailableToCaller, ulong* totalNumberOfBytes, ulong* totalNumberOfFreeBytes);
+
+        [LibraryImport("Kernel32.dll", EntryPoint = "GlobalMemoryStatusEx", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static partial bool GlobalMemoryStatusEx(MemoryStatusEx* buffer);
 
         [LibraryImport("Iphlpapi.dll", EntryPoint = "GetIfTable2")]
         public static partial int GetIfTable2(void** table);

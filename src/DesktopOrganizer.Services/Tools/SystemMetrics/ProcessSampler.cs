@@ -72,6 +72,15 @@ internal sealed unsafe class ProcessSampler : ISystemMetricsSampler
     /// <summary>Gets a value indicating whether <see cref="TopCpu"/> holds a measured delta.</summary>
     public bool HasCpuValue { get; private set; }
 
+    /// <summary>Gets a value indicating whether the machine-wide memory figures of the latest pass are valid.</summary>
+    public bool HasMemory { get; private set; }
+
+    /// <summary>Gets the installed physical memory in bytes (0 when <see cref="HasMemory"/> is false).</summary>
+    public long MemoryTotalBytes { get; private set; }
+
+    /// <summary>Gets the physical memory in use machine-wide in bytes (0 when <see cref="HasMemory"/> is false).</summary>
+    public long MemoryUsedBytes { get; private set; }
+
     /// <summary>Gets the number of processes in the latest successful snapshot (0 after a failure).</summary>
     public int LiveCount { get; private set; }
 
@@ -91,6 +100,7 @@ internal sealed unsafe class ProcessSampler : ISystemMetricsSampler
     public void Sample(long timestamp)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        SampleMemory();
         if (!Query(out var validLength))
         {
             Failures++;
@@ -162,6 +172,23 @@ internal sealed unsafe class ProcessSampler : ISystemMetricsSampler
         => reported > 0 && reported <= bufferSize ? reported : bufferSize;
 
     private ReadOnlySpan<char> NameOf(int slot) => new((void*)_namePtr[slot], _nameLength[slot]);
+
+    // Machine-wide used physical memory (total - available, like Task Manager); independent of the process query.
+    private void SampleMemory()
+    {
+        if (_api.GetPhysicalMemory(out var total, out var available) && total > 0 && total <= long.MaxValue)
+        {
+            HasMemory = true;
+            MemoryTotalBytes = (long)total;
+            MemoryUsedBytes = (long)(total - Math.Min(available, total));
+        }
+        else
+        {
+            HasMemory = false;
+            MemoryTotalBytes = 0;
+            MemoryUsedBytes = 0;
+        }
+    }
 
     private void ClearPublished()
     {

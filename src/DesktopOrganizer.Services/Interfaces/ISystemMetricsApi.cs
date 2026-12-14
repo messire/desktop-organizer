@@ -109,6 +109,12 @@ internal interface ISystemMetricsApi
     /// <returns><see langword="true"/> on success.</returns>
     bool GetDiskFreeSpace(string rootPath, out ulong freeBytesAvailableToCaller, out ulong totalBytes);
 
+    /// <summary><c>GlobalMemoryStatusEx</c>: machine-wide physical memory.</summary>
+    /// <param name="totalBytes">Installed physical memory visible to the OS (<c>ullTotalPhys</c>).</param>
+    /// <param name="availableBytes">Physical memory available right now (<c>ullAvailPhys</c>).</param>
+    /// <returns><see langword="true"/> on success; both values are 0 on failure.</returns>
+    bool GetPhysicalMemory(out ulong totalBytes, out ulong availableBytes);
+
     /// <summary><c>GetAdaptersAddresses</c>: chained <see cref="IpAdapterAddresses"/> records.</summary>
     /// <param name="family">Address family (<c>AF_INET</c> = 2).</param>
     /// <param name="flags"><c>GAA_FLAG_*</c>.</param>

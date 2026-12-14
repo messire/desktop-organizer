@@ -33,6 +33,42 @@ public class ProcessSamplerTests
         Assert.Equal("b.exe", sut.TopRam.NameAt(0).ToString());
     }
 
+    /// <summary>Machine memory is total minus available physical memory, sampled with every pass.</summary>
+    [Fact]
+    public void Sample_ReportsMachineUsedPhysicalMemory()
+    {
+        _api.MemoryTotalBytes = 16UL << 30;
+        _api.MemoryAvailableBytes = 4UL << 30;
+        using var sut = new ProcessSampler(_api);
+        Assert.False(sut.HasMemory);
+
+        sut.Sample(0);
+
+        Assert.True(sut.HasMemory);
+        Assert.Equal(16L << 30, sut.MemoryTotalBytes);
+        Assert.Equal(12L << 30, sut.MemoryUsedBytes);
+        Assert.Equal(1, _api.PhysicalMemoryCalls);
+    }
+
+    /// <summary>A failing memory query leaves "no value" and recovers on the next pass.</summary>
+    [Fact]
+    public void Sample_MemoryQueryFails_HasNoMemoryUntilItRecovers()
+    {
+        _api.FailPhysicalMemory = true;
+        using var sut = new ProcessSampler(_api);
+
+        sut.Sample(0);
+
+        Assert.False(sut.HasMemory);
+        Assert.Equal(0, sut.MemoryTotalBytes);
+        Assert.Equal(0, sut.MemoryUsedBytes);
+
+        _api.FailPhysicalMemory = false;
+        sut.Sample(Second);
+
+        Assert.True(sut.HasMemory);
+    }
+
     /// <summary>CPU share is the delta of kernel + user time over wall time and logical processors.</summary>
     [Fact]
     public void Sample_SecondPass_ReportsCpuShareOfMachine()

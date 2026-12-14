@@ -27,6 +27,9 @@ public class SystemMetricsSnapshotTests
         Assert.Equal(10, target.TopCpu.Count);
         Assert.Equal(9, target.TopCpu.PidAt(9));
         Assert.Equal("process9.exe", target.TopCpu.NameAt(9));
+        Assert.True(target.HasMemory);
+        Assert.Equal(16000, target.MemoryTotalBytes);
+        Assert.Equal(13200, target.MemoryUsedBytes);
         Assert.True(target.HasTopRam);
         Assert.Equal(2, target.TopRam.Count);
         Assert.Equal(2048, target.TopRam.ValueAt(1));
@@ -60,6 +63,8 @@ public class SystemMetricsSnapshotTests
         Assert.False(target.HasCpu);
         Assert.Equal(0, target.CoreCount);
         Assert.False(target.HasTopCpu);
+        Assert.False(target.HasMemory);
+        Assert.Equal(0, target.MemoryUsedBytes);
         Assert.Equal(0, target.TopCpu.Count);
         Assert.False(target.HasDisks);
         Assert.Equal(0, target.DiskCount);
@@ -172,6 +177,7 @@ public class SystemMetricsSnapshotTests
             s.TopCpu.Add(1.0 - (i / 10.0), i, $"process{i}.exe");
         }
 
+        s.SetMemory(true, 16000, 13200);
         s.HasTopRam = true;
         s.TopRam.Add(4096, 100, "big.exe");
         s.TopRam.Add(2048, 101, "medium.exe");

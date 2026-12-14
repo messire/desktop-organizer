@@ -30,6 +30,7 @@ internal sealed class TopListBlock : SystemMonitorBlock
     private int _count;
     private bool _hasHeader;
     private double _header;
+    private double _headerTotal;
     private long _headerStep = -1;
 
     /// <summary>
@@ -124,17 +125,20 @@ internal sealed class TopListBlock : SystemMonitorBlock
         {
             TopListKind.Cpu => snapshot.HasCpu,
             TopListKind.Gpu => false,
-            _ => snapshot.HasTopRam,
+            _ => snapshot.HasMemory || snapshot.HasTopRam,
         };
         var header = _kind switch
         {
             TopListKind.Cpu => snapshot.TotalCpuUsage,
-            _ => sum,
+            _ => snapshot.HasMemory ? snapshot.MemoryUsedBytes : sum, // machine-wide used RAM; the listed sum is the fallback
         };
 
+        // Fallback (no machine figures): the listed processes' sum against this process's view of physical memory.
+        var total = _kind == TopListKind.Ram && snapshot.HasMemory ? snapshot.MemoryTotalBytes : PhysicalMemory.Value;
         var step = hasHeader ? Step(header) : -1;
-        var changed = hasHeader != _hasHeader || step != _headerStep;
+        var changed = hasHeader != _hasHeader || step != _headerStep || (_kind == TopListKind.Ram && total != _headerTotal);
         _hasHeader = hasHeader;
+        _headerTotal = total;
         _header = header;
         _headerStep = step;
         return changed;
@@ -148,7 +152,7 @@ internal sealed class TopListBlock : SystemMonitorBlock
         }
 
         var palette = context.Palette;
-        var load = _kind == TopListKind.Cpu ? _header : _header / PhysicalMemory.Value;
+        var load = _kind == TopListKind.Cpu ? _header : Math.Clamp(_header / _headerTotal, 0, 1);
         var text = context.Text(FormatValue(_header, context), 13, palette.LoadBrush(load), bold: true);
         dc.DrawText(text, new Point(x + width - text.Width, y));
         context.DrawBar(dc, new Rect(x, y + 22, width, 4), load);

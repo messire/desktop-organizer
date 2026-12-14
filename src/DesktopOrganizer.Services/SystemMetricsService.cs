@@ -586,6 +586,7 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
             {
                 s.HasTopCpu = processes.HasCpuValue;
                 Fill(s.TopCpu, processes.TopCpu);
+                s.SetMemory(processes.HasMemory, processes.MemoryTotalBytes, processes.MemoryUsedBytes);
                 s.HasTopRam = processes.LiveCount > 0;
                 Fill(s.TopRam, processes.TopRam);
                 _processesPublished = true;

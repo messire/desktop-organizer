@@ -17,7 +17,9 @@ namespace DesktopOrganizer.UI.Services;
 /// <see cref="IApplicationStateService.RequestSave"/> (add/remove/settings use <see cref="IApplicationStateService.SaveNow"/>,
 /// like every other structural page change).</item>
 /// </list>
-/// No session-lock / display-off notification exists in the app, so the lease is bound to page visibility only.
+/// While the session is locked (or the console / remote session is disconnected, see <see cref="ISessionLockNotifier"/>)
+/// every window is suspended and every lease released, whatever the page; on unlock the active page's monitor is
+/// presented and leased again.
 /// </summary>
 internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
 {
@@ -25,7 +27,9 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
     private readonly IApplicationStateService _applicationState;
     private readonly ISystemMetricsService _metrics;
     private readonly Func<ISystemMonitorView> _viewFactory;
+    private readonly ISessionLockNotifier? _sessionLock;
     private readonly Dictionary<string, Entry> _entries = [];
+    private bool _locked;
     private bool _started;
     private bool _disposed;
 
@@ -36,12 +40,15 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
     /// <param name="applicationState">Persistence requests.</param>
     /// <param name="metrics">The shared metrics source whose leases this class holds.</param>
     /// <param name="viewFactory">Creates a NEW monitor window per call.</param>
+    /// <param name="sessionLock">Session lock / disconnect source; <see langword="null"/> disables the pause.</param>
     public SystemMonitorManager(
         IPageManager pages,
         IApplicationStateService applicationState,
         ISystemMetricsService metrics,
-        Func<ISystemMonitorView> viewFactory)
+        Func<ISystemMonitorView> viewFactory,
+        ISessionLockNotifier? sessionLock = null)
     {
+        _sessionLock = sessionLock;
         _pages = pages;
         _applicationState = applicationState;
         _metrics = metrics;
@@ -65,6 +72,11 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
         _started = true;
         _pages.PageChanged += OnPageChanged;
         _pages.PagesChanged += OnPagesChanged;
+        if (_sessionLock is not null)
+        {
+            _sessionLock.LockChanged += OnLockChanged;
+        }
+
         Reconcile();
     }
 
@@ -134,6 +146,11 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
         _disposed = true;
         _pages.PageChanged -= OnPageChanged;
         _pages.PagesChanged -= OnPagesChanged;
+        if (_sessionLock is not null)
+        {
+            _sessionLock.LockChanged -= OnLockChanged;
+        }
+
         foreach (var page in _entries.Keys.ToList())
         {
             try
@@ -166,6 +183,17 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
 
     private void OnPagesChanged() => Reconcile();
 
+    private void OnLockChanged(bool locked)
+    {
+        if (_locked == locked)
+        {
+            return;
+        }
+
+        _locked = locked;
+        Reconcile();
+    }
+
     private SystemMonitorState? StateOf(string pageId)
         => _pages.PageDescriptors.FirstOrDefault(p => p.Id == pageId)?.SystemMonitor;
 
@@ -184,13 +212,13 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
             {
                 Remove(page);
             }
-            else if (page != current)
+            else if (_locked || page != current)
             {
                 Suspend(_entries[page]);
             }
         }
 
-        if (StateOf(current) is { } state)
+        if (!_locked && StateOf(current) is { } state)
         {
             Present(current, state);
         }

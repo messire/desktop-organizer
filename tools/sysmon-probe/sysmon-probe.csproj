@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Stage 0 system-monitor measurement spike (docs/PLANS/system-monitor-plan.md, "Stage 0").
+         Not part of DesktopOrganizer.sln. Run from this folder: dotnet run -c Release followed by the probe options
+         (see README.md). UseWPF is only needed for the render harness. -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net8.0-windows</TargetFramework>
+        <UseWPF>true</UseWPF>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <LangVersion>latest</LangVersion>
+        <RootNamespace>SysmonProbe</RootNamespace>
+        <AssemblyName>sysmon-probe</AssemblyName>
+        <ApplicationManifest>app.manifest</ApplicationManifest>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <AnalysisLevel>latest-recommended</AnalysisLevel>
+        <!-- Tier-0 code is promoted after 30 calls, i.e. inside the measurement window; fully optimised JIT
+             from the first call keeps every compilation in the warmup. -->
+        <TieredCompilation>false</TieredCompilation>
+    </PropertyGroup>
+
+</Project>

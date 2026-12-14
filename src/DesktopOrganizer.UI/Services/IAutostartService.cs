@@ -9,3 +9,4 @@ public interface IAutostartService
     /// Gets or sets whether the application starts with Windows (per-user).
     /// </summary>
     bool IsEnabled { get; set; }
+}

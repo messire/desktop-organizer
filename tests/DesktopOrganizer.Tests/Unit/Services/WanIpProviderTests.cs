@@ -68,6 +68,10 @@ public class WanIpProviderTests
     public void Failure_KeepsLastValueAndRetries()
     {
         var calls = 0;
+
+        // The fourth lookup is held until the test has checked the value kept across the two failures, so the
+        // retry loop (10 ms apart) cannot publish the recovered address before that assertion runs.
+        var recovered = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<string?> Fetch(CancellationToken token)
         {
             return Interlocked.Increment(ref calls) switch
@@ -75,15 +79,16 @@ public class WanIpProviderTests
                 1 => Task.FromResult<string?>("203.0.113.7"),
                 2 => Task.FromResult<string?>(null),
                 3 => throw new HttpRequestException("offline"),
-                _ => Task.FromResult<string?>("198.51.100.2"),
+                _ => recovered.Task,
             };
         }
 
         using var sut = new WanIpProvider(Fetch, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(10));
         sut.Start(() => { });
 
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref calls) >= 3, WaitLimit));
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref calls) >= 4, WaitLimit));
         Assert.Equal("203.0.113.7", sut.Latest);
+        recovered.SetResult("198.51.100.2");
         Assert.True(SpinWait.SpinUntil(() => sut.Latest == "198.51.100.2", WaitLimit));
     }
 

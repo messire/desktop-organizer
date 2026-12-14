@@ -515,9 +515,6 @@
   <data name="Hint_Move_Message_Format" xml:space="preserve">
     <value>The file was moved into the panel and is kept in {0}.</value>
   </data>
-  <data name="Hint_Move_PackagedRetention" xml:space="preserve">
-    <value>It stays there even if you uninstall the app.</value>
-  </data>
   <data name="Hint_Rename_Failed" xml:space="preserve">
     <value>Failed to rename the file.</value>
   </data>
@@ -734,12 +731,6 @@
   </data>
   <data name="Settings_General_Autostart_Header" xml:space="preserve">
     <value>Start with Windows</value>
-  </data>
-  <data name="Settings_General_Autostart_Managed_Description" xml:space="preserve">
-    <value>Windows manages startup for Store apps. To start DesktopOrganizer when you sign in, turn it on in Windows Settings → Apps → Startup.</value>
-  </data>
-  <data name="Settings_General_Autostart_OpenSystemSettings_Button" xml:space="preserve">
-    <value>Open Windows startup settings</value>
   </data>
   <data name="Settings_General_DesktopIcons_Description" xml:space="preserve">
     <value>Shows or hides the Windows desktop icons. They come back when the app closes.</value>
@@ -1168,14 +1159,14 @@
   <data name="Settings_Backup_Orphans_More_A11y_Format" xml:space="preserve">
     <value>More actions for “{0}”</value>
   </data>
-  <!-- ==== BEGIN Store channel / first run (FirstRun_) ==== -->
+  <!-- ==== BEGIN First run (FirstRun_) ==== -->
   <data name="FirstRun_TrayBalloon_Message" xml:space="preserve">
     <value>Drag desktop files onto the panel to group them. The app lives in the notification area (look under ^): right-click its icon for Settings or Exit.</value>
   </data>
   <data name="FirstRun_TrayBalloon_Title" xml:space="preserve">
     <value>DesktopOrganizer is ready</value>
   </data>
-  <!-- ==== END Store channel / first run ==== -->
+  <!-- ==== END First run ==== -->
   <!-- ==== BEGIN System monitor (SystemMonitor_, Settings_SystemMonitor_) ==== -->
   <data name="Settings_Nav_SystemMonitor" xml:space="preserve">
     <value>System monitor</value>

@@ -547,7 +547,7 @@ public partial class App : Application
         // settings window). After MarkConsumersReady so it never shadows the startup load itself.
         _serviceProvider.GetRequiredService<ReadOnlySessionNotice>().ShowIfReadOnly();
 
-        // Store-publication B2: a tray-only app has no window to announce itself - on the very first run
+        // First-run tray notice: a tray-only app has no window to announce itself - on the very first run
         // (StateLoadStatus.FirstRun, the same signal that seeds the first panel) say once where it lives.
         // Not persisted: the next start loads an existing document, so it never repeats.
         _serviceProvider.GetRequiredService<FirstRunTrayNotice>().ShowIfFirstRun();

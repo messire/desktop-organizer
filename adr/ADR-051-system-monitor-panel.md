@@ -1,6 +1,6 @@
 # ADR-051: Панель системного монитора (Rainmeter-подобная)
 
-**Статус:** Accepted (2026-12-14) — реализовано на ветке `claude/project-thread-jobbdv` (Stage 0 `tools/sysmon-probe` + пакеты P1–P5 [плана](../docs/PLANS/system-monitor-plan.md)); критерий плана — 0 errors / 0 warnings, тесты зелёные; проверка на живом Windows 10/11 — только вручную (не блокер, см. «Manual verify»). Amends [ADR-024](ADR-024-versioned-json-persistence.md) (revision 1: `pages.items[].systemMonitor`, с явного поштучного разрешения пользователя 2026-12-14), расширяет инвариант «P/Invoke только за `INativeApi`» (раздел D-2) без исключений. Использует решения [ADR-001](ADR-001-desktop-integration.md), [ADR-007](ADR-007-system-icons-panel-window-type.md), [ADR-034](ADR-034-explorer-restart-recovery.md), [ADR-037](ADR-037-permonitor-v2-dual-mode-desktop-scale.md), [ADR-049](ADR-049-desktop-band-top-level-fence-panels.md), [ADR-050](ADR-050-microsoft-store-channel-msix.md) (privacy Store-канала)
+**Статус:** Accepted (2026-12-14) — реализовано на ветке `claude/project-thread-jobbdv` (Stage 0 `tools/sysmon-probe` + пакеты P1–P5 [плана](../docs/PLANS/system-monitor-plan.md)); критерий плана — 0 errors / 0 warnings, тесты зелёные; проверка на живом Windows 10/11 — только вручную (не блокер, см. «Manual verify»). Amends [ADR-024](ADR-024-versioned-json-persistence.md) (revision 1: `pages.items[].systemMonitor`, с явного поштучного разрешения пользователя 2026-12-14), расширяет инвариант «P/Invoke только за `INativeApi`» (раздел D-2) без исключений. Использует решения [ADR-001](ADR-001-desktop-integration.md), [ADR-007](ADR-007-system-icons-panel-window-type.md), [ADR-034](ADR-034-explorer-restart-recovery.md), [ADR-037](ADR-037-permonitor-v2-dual-mode-desktop-scale.md), [ADR-049](ADR-049-desktop-band-top-level-fence-panels.md)
 **Дата:** 2026-12-14
 **Источник:** [docs/PLANS/system-monitor-plan.md](../docs/PLANS/system-monitor-plan.md), результаты замера [docs/PLANS/system-monitor-g0-results.md](../docs/PLANS/system-monitor-g0-results.md), `tools/sysmon-probe`.
 
@@ -17,7 +17,7 @@
 | Вариант | Итог |
 |---|---|
 | **Модуль внутри приложения** (нативные источники, окно в desktop-слое, как fence) | **Выбран пользователем 2026-12-14.** Переиспользует встраивание, DPI-шкалу, страницы, локализацию, дизайн-систему, трей и persistence; WPF уже загружен, поэтому маргинальная стоимость мала (подтверждено G0) |
-| Отдельный helper-процесс (свой рендер, IPC) | Fallback, **не понадобился**: гейт G0 — рендер in-proc укладывается в бюджет. Стоил бы второй рантайм .NET/WPF (десятки МБ), IPC, второй жизненный цикл и ещё один процесс в Store-пакете ([ADR-050](ADR-050-microsoft-store-channel-msix.md)) |
+| Отдельный helper-процесс (свой рендер, IPC) | Fallback, **не понадобился**: гейт G0 — рендер in-proc укладывается в бюджет. Стоил бы второй рантайм .NET/WPF (десятки МБ), IPC, второй жизненный цикл и ещё один процесс в установке |
 | Хостинг скинов Rainmeter | **Отвергнут:** Rainmeter — GPL-2.0, проект — MIT (с 2026-11-21); линковка/встраивание его кода или API несовместима с лицензией, а запуск чужого процесса не даёт ни интеграции со страницами, ни управления стоимостью |
 | Переписать стек (нативный C++/Direct2D, WinUI) | **Отвергнут:** причина — паритет с Fences и единая кодовая база; выигрыш в CPU на фоне измеренных 0.015–0.05 % не нужен |
 
@@ -41,7 +41,7 @@ DNS-разрешение хоста ping — асинхронное (`Dns.GetHos
 
 ### D-2. `ISystemMetricsApi` — расширение инварианта, не исключение
 
-Весь P/Invoke новых источников лежит за узким internal-интерфейсом `ISystemMetricsApi` (`Services/Interfaces`), реализация `SystemMetricsApi` — в `Services/Tools/`, сэмплеры — `Services/Tools/SystemMetrics/*Sampler.cs` (порт кода из `tools/sysmon-probe` почти без изменений). Это та же роль, что у `INativeApi` (ADR-003/ADR-022): P/Invoke не просачивается в сервисы и UI, всё подменяется фейком в тестах. Вариант «добавить члены в `INativeApi`» отвергнут: интерфейс уже велик, а его мок есть почти в каждом тесте — раздувание ради изолированной подсистемы. Инвариант **уточнён**: «P/Invoke только за интерфейсом-обёрткой в `Services/Tools/` (`INativeApi` — для оконно-shell-слоя, `ISystemMetricsApi` — для метрик)». В отличие от D-1 [ADR-050](ADR-050-microsoft-store-channel-msix.md), исключений нет: pre-DI доступ не нужен.
+Весь P/Invoke новых источников лежит за узким internal-интерфейсом `ISystemMetricsApi` (`Services/Interfaces`), реализация `SystemMetricsApi` — в `Services/Tools/`, сэмплеры — `Services/Tools/SystemMetrics/*Sampler.cs` (порт кода из `tools/sysmon-probe` почти без изменений). Это та же роль, что у `INativeApi` (ADR-003/ADR-022): P/Invoke не просачивается в сервисы и UI, всё подменяется фейком в тестах. Вариант «добавить члены в `INativeApi`» отвергнут: интерфейс уже велик, а его мок есть почти в каждом тесте — раздувание ради изолированной подсистемы. Инвариант **уточнён**: «P/Invoke только за интерфейсом-обёрткой в `Services/Tools/` (`INativeApi` — для оконно-shell-слоя, `ISystemMetricsApi` — для метрик)». Исключений нет: pre-DI доступ не нужен.
 
 ### D-3. `SystemMetricsService` — спящий поток, lease'ы, double-buffer
 
@@ -67,7 +67,7 @@ Lease держится, только пока монитор реально ви
 
 ### D-7. WAN IP — выключен по умолчанию; ping — ICMP к настраиваемому хосту
 
-- **WAN IP:** единственный исходящий запрос к стороннему сервису — HTTPS GET `https://api.ipify.org` (`WanIpProvider.Endpoint`, plain-text ответ, раз в 15 мин, статический `HttpClient`, ответ валидируется как IP-адрес). **По умолчанию выключен** (`wanIp: false`): включается только явным чекбоксом в настройках монитора. Причина — приватность: это единственный сетевой вызов приложения помимо ручной проверки обновлений ([ADR-038](ADR-038-release-engineering.md)) и он раскрывает IP стороннему сервису. Для Store-канала ([ADR-050](ADR-050-microsoft-store-channel-msix.md)) его нужно упомянуть в политике конфиденциальности (AP2) — как опциональную, по умолчанию выключенную функцию. Выключенный блок `ip` показывает только LAN-адреса.
+- **WAN IP:** единственный исходящий запрос к стороннему сервису — HTTPS GET `https://api.ipify.org` (`WanIpProvider.Endpoint`, plain-text ответ, раз в 15 мин, статический `HttpClient`, ответ валидируется как IP-адрес). **По умолчанию выключен** (`wanIp: false`): включается только явным чекбоксом в настройках монитора. Причина — приватность: это единственный сетевой вызов приложения помимо ручной проверки обновлений ([ADR-038](ADR-038-release-engineering.md)) и он раскрывает IP стороннему сервису. Выключенный блок `ip` показывает только LAN-адреса.
 - **Ping:** ICMP (`IcmpSendEcho2`) каждые 5 с к хосту `pingHost` (по умолчанию `1.1.1.1`; пустое/пробельное значение → дефолт). Хост — единственная пользовательская строка, уходящая в сеть; DNS — асинхронно (D-1).
 
 ### D-8. GPU: PDH «GPU Engine» вместо `D3DKMTQueryStatistics` (по G0)

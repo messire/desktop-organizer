@@ -5,9 +5,9 @@ using DesktopOrganizer.UI.State;
 namespace DesktopOrganizer.UI.Services;
 
 /// <summary>
-/// Store-publication B2: on the very first run, tells the user through a one-off tray balloon that the app
+/// On the very first run, tells the user through a one-off tray balloon that the app
 /// lives in the notification area and how to reach Settings/Exit — a tray-only app has no window to say it.
-/// A DI singleton; shown at most once per session. Works in both distribution channels.
+/// A DI singleton; shown at most once per session.
 /// </summary>
 /// <remarks>
 /// "First run" is the existing <see cref="StateLoadStatus.FirstRun"/> load status (no state document existed,

@@ -1,4 +1,3 @@
-using DesktopOrganizer.Services.Abstractions;
 using DesktopOrganizer.Services.Diagnostics;
 using Microsoft.Win32;
 
@@ -31,12 +30,6 @@ namespace DesktopOrganizer.UI.Services;
 /// with Windows". A pre-1.0.1 Debug build kept its own value (<see cref="LegacyDebugValueName"/>); the public
 /// constructor removes such a leftover once.
 /// </para>
-/// <para>
-/// A package-identity (Microsoft Store / MSIX) build does not use the <c>Run</c> key at all: autostart is
-/// the manifest <c>startupTask</c> (<see cref="StartupTaskId"/>), whose enabled state only the user can
-/// change in Windows Settings. <see cref="IsManagedBySystem"/> is then <see langword="true"/> and this
-/// type performs no registry access whatsoever.
-/// </para>
 /// </remarks>
 internal class AutostartService : IAutostartService
 {
@@ -62,15 +55,6 @@ internal class AutostartService : IAutostartService
     /// </summary>
     internal const string LegacyDebugValueName = "DesktopOrganizer.Dev";
 
-    /// <summary>
-    /// <c>TaskId</c> of the manifest <c>windows.startupTask</c> extension a package-identity (Microsoft
-    /// Store / MSIX) build registers its autostart under, instead of the HKCU <c>Run</c> value above.
-    /// Must equal <c>desktop:StartupTask/@TaskId</c> in <c>installer/msix/AppxManifest.xml</c> (pinned by
-    /// <c>MsixManifestContractTests</c>). No dot, deliberately: conservative compatibility with the
-    /// manifest schema.
-    /// </summary>
-    internal const string StartupTaskId = "DesktopOrganizerStartup";
-
 #if DEBUG
     /// <summary>Whether this build writes autostart to the registry (Debug ⇒ session-only flag, see the class remarks).</summary>
     internal const bool PersistsToRegistry = false;
@@ -85,8 +69,6 @@ internal class AutostartService : IAutostartService
     /// </summary>
     private static readonly byte[] StartupApprovedEnabledData = [0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
-    private readonly IAppPackageContext _packageContext;
-    private readonly IExternalLinkLauncher _linkLauncher;
     private readonly IAppLog? _appLog;
     private readonly bool _persistsToRegistry;
     private readonly string _valueName;
@@ -97,13 +79,11 @@ internal class AutostartService : IAutostartService
     /// <summary>
     /// Initializes a new instance of the <see cref="AutostartService"/> class.
     /// </summary>
-    /// <param name="packageContext">Tells whether the process has package identity (see <see cref="IsManagedBySystem"/>).</param>
-    /// <param name="linkLauncher">Opens the system "Startup apps" page for <see cref="OpenSystemStartupSettings"/>.</param>
     /// <param name="appLog">See <see cref="Log"/>.</param>
-    public AutostartService(IAppPackageContext packageContext, IExternalLinkLauncher linkLauncher, IAppLog? appLog = null)
-        : this(packageContext, linkLauncher, appLog, PersistsToRegistry, InstallerValueName, RunKeyPath, StartupApprovedKeyPath)
+    public AutostartService(IAppLog? appLog = null)
+        : this(appLog, PersistsToRegistry, InstallerValueName, RunKeyPath, StartupApprovedKeyPath)
     {
-        if (!IsManagedBySystem) RemoveLegacyDebugEntry();
+        RemoveLegacyDebugEntry();
     }
 
     /// <summary>
@@ -111,8 +91,6 @@ internal class AutostartService : IAutostartService
     /// and value name — lets tests exercise the registry path against disposable HKCU sub-keys instead of
     /// the real <c>Run</c> key (a test process killed mid-run must never leave an autostart entry behind).
     /// </summary>
-    /// <param name="packageContext">Channel probe, as in the public constructor.</param>
-    /// <param name="linkLauncher">System-settings opener, as in the public constructor.</param>
     /// <param name="appLog">Failure log, as in the public constructor.</param>
     /// <param name="persistsToRegistry">
     /// <see langword="true"/> to read and write the registry; <see langword="false"/> for the Debug build's
@@ -122,16 +100,12 @@ internal class AutostartService : IAutostartService
     /// <param name="runKeyPath">The HKCU-relative key that holds the value (<see cref="RunKeyPath"/> in production).</param>
     /// <param name="startupApprovedKeyPath">The HKCU-relative key that holds the Task Manager enabled/disabled flag (<see cref="StartupApprovedKeyPath"/> in production).</param>
     internal AutostartService(
-        IAppPackageContext packageContext,
-        IExternalLinkLauncher linkLauncher,
         IAppLog? appLog,
         bool persistsToRegistry,
         string valueName,
         string runKeyPath,
         string startupApprovedKeyPath)
     {
-        _packageContext = packageContext ?? throw new ArgumentNullException(nameof(packageContext));
-        _linkLauncher = linkLauncher ?? throw new ArgumentNullException(nameof(linkLauncher));
         _appLog = appLog;
         _persistsToRegistry = persistsToRegistry;
         _valueName = valueName ?? throw new ArgumentNullException(nameof(valueName));
@@ -140,19 +114,10 @@ internal class AutostartService : IAutostartService
     }
 
     /// <inheritdoc />
-    public bool IsManagedBySystem => _packageContext.IsPackaged;
-
-    /// <inheritdoc />
-    public void OpenSystemStartupSettings() => _linkLauncher.OpenStartupAppsSettings();
-
-    /// <inheritdoc />
     public bool IsEnabled
     {
         get
         {
-            // Package identity: the startup task state lives in Windows Settings, and the HKCU Run value is
-            // not ours to read (or trust) — report "off" without touching the registry.
-            if (IsManagedBySystem) return false;
             if (!_persistsToRegistry) return _sessionOnlyEnabled;
 
             try
@@ -172,12 +137,6 @@ internal class AutostartService : IAutostartService
 
         set
         {
-            if (IsManagedBySystem)
-            {
-                Log.Warn("AutostartService", "WriteIgnoredPackaged");
-                return;
-            }
-
             if (!_persistsToRegistry)
             {
                 _sessionOnlyEnabled = value;

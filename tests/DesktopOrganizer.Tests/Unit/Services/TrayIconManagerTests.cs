@@ -718,7 +718,7 @@ public class TrayIconManagerTests
     }
 
     /// <summary>
-    /// Store-publication B2: <see cref="TrayIconManager.ShowInfoBalloon"/> forwards the title and text to the
+    /// <see cref="TrayIconManager.ShowInfoBalloon"/> forwards the title and text to the
     /// adapter as an information balloon.
     /// </summary>
     [Fact]

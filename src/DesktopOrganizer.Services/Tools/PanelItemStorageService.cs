@@ -115,7 +115,7 @@ internal sealed class PanelItemStorageService : IPanelItemStorageService
     /// <summary>
     /// Initializes a new instance of the <see cref="PanelItemStorageService"/> class, using the
     /// real per-user app-data folder as storage root (<see cref="Storage.AppStorageRoot.PanelItemsDirectory"/> —
-    /// Debug and Release builds, and the Inno and Store channels, resolve to different folders, see
+    /// Debug and Release builds resolve to different folders, see
     /// <see cref="Storage.AppStorageRoot"/>).
     /// </summary>
     /// <param name="nativeApi">Shell access used by <see cref="ReleaseToRecycleBin"/> (Recycle Bin, ADR-035).</param>

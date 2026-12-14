@@ -29,10 +29,18 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
 
     private const string PartialSuffix = ".partial";
 
+    /// <summary>
+    /// Production whole-download deadline: request, headers AND the body stream. <see cref="HttpClient.Timeout"/>
+    /// alone would not do, since with <see cref="HttpCompletionOption.ResponseHeadersRead"/> it stops at
+    /// the headers and a server stalling mid-body would hang the download forever.
+    /// </summary>
+    private static readonly TimeSpan DefaultDownloadTimeout = TimeSpan.FromMinutes(15);
+
     private readonly HttpClient _httpClient;
     private readonly IAppLog _log;
     private readonly string _downloadDirectory;
     private readonly Func<ProcessStartInfo, bool> _startProcess;
+    private readonly TimeSpan _downloadTimeout;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GitHubUpdateInstaller"/> class over the real network
@@ -40,7 +48,7 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
     /// </summary>
     /// <param name="log">Where download and launch failures are recorded.</param>
     public GitHubUpdateInstaller(IAppLog log)
-        : this(new HttpClient(), log, DefaultDownloadDirectory(), StartProcess)
+        : this(new HttpClient(), log, DefaultDownloadDirectory(), StartProcess, DefaultDownloadTimeout)
     {
     }
 
@@ -53,20 +61,22 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
     /// <param name="log">See the public constructor.</param>
     /// <param name="downloadDirectory">Folder the installer is written to.</param>
     /// <param name="startProcess">Starts a process; returns whether it started.</param>
-    internal GitHubUpdateInstaller(HttpMessageHandler handler, IAppLog log, string downloadDirectory, Func<ProcessStartInfo, bool> startProcess)
-        : this(new HttpClient(handler), log, downloadDirectory, startProcess)
+    /// <param name="downloadTimeout">Whole-download deadline; <see langword="null"/> for the production 15 minutes.</param>
+    internal GitHubUpdateInstaller(HttpMessageHandler handler, IAppLog log, string downloadDirectory, Func<ProcessStartInfo, bool> startProcess, TimeSpan? downloadTimeout = null)
+        : this(new HttpClient(handler), log, downloadDirectory, startProcess, downloadTimeout ?? DefaultDownloadTimeout)
     {
     }
 
-    private GitHubUpdateInstaller(HttpClient httpClient, IAppLog log, string downloadDirectory, Func<ProcessStartInfo, bool> startProcess)
+    private GitHubUpdateInstaller(HttpClient httpClient, IAppLog log, string downloadDirectory, Func<ProcessStartInfo, bool> startProcess, TimeSpan downloadTimeout)
     {
+        _downloadTimeout = downloadTimeout;
         _httpClient = httpClient;
         _log = log ?? throw new ArgumentNullException(nameof(log));
         _downloadDirectory = downloadDirectory ?? throw new ArgumentNullException(nameof(downloadDirectory));
         _startProcess = startProcess ?? throw new ArgumentNullException(nameof(startProcess));
 
-        // A ~50 MB file on a slow link; the user can always cancel sooner.
-        _httpClient.Timeout = TimeSpan.FromMinutes(15);
+        // The deadline is _downloadTimeout, applied to the whole download through a token (see there).
+        _httpClient.Timeout = Timeout.InfiniteTimeSpan;
         _httpClient.DefaultRequestHeaders.UserAgent.Add(
             new ProductInfoHeaderValue("DesktopOrganizer", AppVersionInfo.Display));
     }
@@ -87,13 +97,16 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
         var finalPath = Path.Combine(_downloadDirectory, package.FileName);
         var partialPath = finalPath + PartialSuffix;
 
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(_downloadTimeout);
+
         try
         {
             Directory.CreateDirectory(_downloadDirectory);
             DeleteIfExists(partialPath);
             DeleteIfExists(finalPath);
 
-            var outcome = await DownloadToFileAsync(url, partialPath, package, progress, cancellationToken).ConfigureAwait(false);
+            var outcome = await DownloadToFileAsync(url, partialPath, package, progress, deadline.Token).ConfigureAwait(false);
             if (outcome != UpdateDownloadFailureKind.None)
             {
                 DeleteIfExists(partialPath);

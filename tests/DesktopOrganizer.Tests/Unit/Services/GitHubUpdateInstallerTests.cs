@@ -120,6 +120,23 @@ public sealed class GitHubUpdateInstallerTests : IDisposable
         Assert.Equal(0, requests);
     }
 
+    /// <summary>Verifies that a server stalling in the middle of the body hits the whole-download deadline instead of hanging.</summary>
+    [Fact]
+    public async Task DownloadAsync_BodyStalls_ReturnsTimeoutAndLeavesNoFile()
+    {
+        using var sut = new GitHubUpdateInstaller(
+            new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StallingStream()) }),
+            NullAppLog.Instance,
+            _directory,
+            _ => true,
+            TimeSpan.FromMilliseconds(200));
+
+        var result = await sut.DownloadAsync(Package(), progress: null);
+
+        Assert.Equal(UpdateDownloadFailureKind.Timeout, result.FailureKind);
+        Assert.Empty(Directory.GetFiles(_directory));
+    }
+
     /// <summary>Verifies that the caller's own cancellation propagates and removes the partial file.</summary>
     [Fact]
     public async Task DownloadAsync_CallerCancels_ThrowsAndLeavesNoFile()
@@ -207,6 +224,42 @@ public sealed class GitHubUpdateInstallerTests : IDisposable
         public SynchronousProgress(Action<double> report) => _report = report;
 
         public void Report(double value) => _report(value);
+    }
+
+    /// <summary>A body that never yields a byte until the read is cancelled.</summary>
+    private sealed class StallingStream : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+            return 0;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     /// <summary>A body without a known length, so the size check has to count the bytes itself.</summary>

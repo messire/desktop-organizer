@@ -1206,7 +1206,7 @@
     <value>Узнаёт ваш публичный адрес раз в 15 минут.</value>
   </data>
   <data name="Settings_SystemMonitor_WanIp_Privacy" xml:space="preserve">
-    <value>По умолчанию выключено. Если включить, блок адреса обращается к api.ipify.org каждые 15 минут; запрашивается только ваш публичный IP-адрес, ничего больше не отправляется.</value>
+    <value>По умолчанию выключено. Раз в 15 мин запрашивает ваш публичный IP у api.ipify.org, больше ничего.</value>
   </data>
   <data name="SystemMonitor_Window_Title" xml:space="preserve">
     <value>Системный монитор</value>

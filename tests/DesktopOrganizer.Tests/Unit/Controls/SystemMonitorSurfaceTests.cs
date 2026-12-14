@@ -288,6 +288,8 @@ public class SystemMonitorSurfaceTests
         return surface;
     }
 
+    private static long _netSequence;
+
     private static SystemMetricsSnapshot Snapshot(double core0 = 0.10, int pingMs = 23, double down = 0, double up = 0, ulong freeBytes = 100)
     {
         var s = new SystemMetricsSnapshot();
@@ -301,6 +303,7 @@ public class SystemMonitorSurfaceTests
         s.HasTopGpu = true;
         s.TopGpu.Add(0.02, 11, "dwm.exe");
         s.SetNet(true, down, up);
+        s.NetSequence = Interlocked.Increment(ref _netSequence);
         s.SetDisks([new SystemMetricsDiskInfo('C', true, freeBytes, 1000)]);
         s.SetLan(true, 0x0100A8C0u, "192.168.0.1");
         s.SetWan("203.0.113.7");

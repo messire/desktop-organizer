@@ -2,6 +2,7 @@
 using System.Windows.Media;
 using System.Windows.Threading;
 using DesktopOrganizer.Services.Abstractions;
+using DesktopOrganizer.UI.Interaction;
 using DesktopOrganizer.UI.Rendering.Monitor;
 using DesktopOrganizer.UI.Theming;
 
@@ -206,7 +207,7 @@ public sealed class SystemMonitorSurface : FrameworkElement
         {
             if (PresentationSource.FromVisual(this) is not null)
             {
-                _pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+                _pixelsPerDip = PanelWindowCoordinates.PixelsPerDip(this);
             }
 
             var palette = SystemMonitorPalette.Create(ResourceLookup);

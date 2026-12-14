@@ -1211,7 +1211,7 @@
     <value>Looks up your public address every 15 minutes.</value>
   </data>
   <data name="Settings_SystemMonitor_WanIp_Privacy" xml:space="preserve">
-    <value>Off by default. When on, the address block contacts api.ipify.org every 15 minutes; only your public IP address is requested and nothing else is sent.</value>
+    <value>Off by default. Asks api.ipify.org for your public IP every 15 min; nothing else is sent.</value>
   </data>
   <data name="SystemMonitor_Window_Title" xml:space="preserve">
     <value>System monitor</value>

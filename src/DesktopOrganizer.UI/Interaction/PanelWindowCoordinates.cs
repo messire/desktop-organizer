@@ -28,6 +28,14 @@ namespace DesktopOrganizer.UI.Interaction;
 internal static class PanelWindowCoordinates
 {
     /// <summary>
+    /// Returns the pixels-per-DIP factor <paramref name="visual"/> is currently rendered at, for text
+    /// measurement (<c>FormattedText</c>). This adapter is the single place a live DPI query is allowed.
+    /// </summary>
+    /// <param name="visual">A visual connected to a presentation source.</param>
+    /// <returns>The current pixels-per-DIP factor.</returns>
+    public static double PixelsPerDip(Visual visual) => VisualTreeHelper.GetDpi(visual).PixelsPerDip;
+
+    /// <summary>
     /// Reads <paramref name="window"/>'s current <c>Left</c>/<c>Top</c>/<c>Width</c>/<c>Height</c> and
     /// converts them to desktop-DIP through <paramref name="scale"/>. <c>NaN</c>/negative
     /// <c>Width</c>/<c>Height</c> (a window whose size was never explicitly assigned) is treated as

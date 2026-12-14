@@ -230,7 +230,7 @@ enum → `string` в `SchemaContractTests.BuildFullyPopulatedPanel`/`SystemIcons
 | `Load_SameMajorHigherRevision_LoadedWritable_SaveKeepsHighWaterRevision` | `JsonApplicationStateStoreTests` | «revision выше, major равен → writable» |
 | `Load_PrimaryNewerSchema_…` (существующий, `Current + 1` = 8) | `JsonApplicationStateStoreTests` | «major выше → read-only», без изменения логики |
 | `Load_MalformedRevision_TreatedAsZero_NotQuarantined` | `JsonApplicationStateStoreTests` | толерантность envelope |
-| `Load_V6Primary_WritesPremigrationV6Backup_AndV7WithRevision0` | `JsonApplicationStateStoreTests` | §4.1/4.2 |
+| `Load_V6Primary_WritesPremigrationV6Backup_AndV7WithCurrentRevision` | `JsonApplicationStateStoreTests` | §4.1/4.2 |
 | `MigrateToCurrent_CarriesSchemaRevisionVerbatim` + `Restore_KeepsSchemaRevision` | `StateMigrationRunnerTests`, `StateRestoreCommandTests` | F5 |
 | `UnknownFields_LoadThenSave_AllPreserved` (через `ApplicationStateService` с фейковым store, все 10 уровней + снапшот-панели) | `ApplicationStateServiceTests` | главный round-trip |
 | `UnknownEnum_FallsBackToDefault_NotQuarantined_RawWrittenBack`; `…_UserChangedValue_WritesNewValue`; `NumericEnum_StillQuarantines`; `NumericString_TreatedAsUnknown` | `ApplicationStateServiceTests`, `PanelStateMapperTests` | §3 |

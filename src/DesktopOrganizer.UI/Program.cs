@@ -521,35 +521,6 @@ public static class Program
         var applicationState = provider.GetRequiredService<IApplicationStateService>();
         applicationState.Load();
 
-        // Microsoft Store channel: record which distribution channel this session runs in (once, from the
-        // Primary only — a Secondary must not materialize the log writer, ADR-023 R-12), then leave the
-        // bilingual README in the identity-only storage root on the very first run. Neither is persisted
-        // state; the README helper never throws. The decision comes from IAppPackageContext (DI is built
-        // by now); only the raw probe code and the root itself come from AppStorageRoot, which exists
-        // before DI. The README promises the folder survives an uninstall, so it is only written when the
-        // root really is under %USERPROFILE% (AppStorageRoot.IsPackagedLocation is false when a packaged
-        // process had to fall back to the virtualised %LOCALAPPDATA%).
-        var packaged = provider.GetRequiredService<IAppPackageContext>().IsPackaged;
-
-        // storageRoot is a full path: DiagnosticsAppLog runs every string field through LogScrubber at
-        // write time (rooted paths become "<path>", the account name becomes %USERPROFILE%), so neither the
-        // user name nor the folder layout reaches the log file and it stays safe to attach to a bug report.
-        AppLog.Current.Info(
-            "Program",
-            "PackageIdentity",
-            new KeyValuePair<string, object?>("packaged", packaged),
-            new KeyValuePair<string, object?>("underUserProfile", AppStorageRoot.IsPackagedLocation),
-            new KeyValuePair<string, object?>("probeResultCode", AppStorageRoot.PackageProbeResultCode),
-            new KeyValuePair<string, object?>("storageRoot", AppStorageRoot.Default));
-
-        if (StorageRootReadme.ShouldWrite(
-                packaged && AppStorageRoot.IsPackagedLocation,
-                applicationState.LastLoadStatus,
-                provider.GetRequiredService<IApplicationStateStore>().IsWritable))
-        {
-            StorageRootReadme.TryWrite(AppStorageRoot.Default, AppLog.Current);
-        }
-
         var app = new App(provider, coordinator, decision.Role);
         app.InitializeComponent();
         return app.Run();

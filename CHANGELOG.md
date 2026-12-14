@@ -9,7 +9,6 @@ Versions follow SemVer: patch for fixes only, minor for backward-compatible feat
 - Icons in a panel no longer wrap into a second row with a scrollbar after start when they fit in one row.
 
 ## [1.0.0] — 2026-10-11
-- Microsoft Store build (MSIX) with its own storage folder and autostart through Windows Settings.
 - First-run tray notification; the move hint names the folder where files are kept.
 - Public support page and contact.
 

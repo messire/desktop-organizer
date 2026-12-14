@@ -6,10 +6,7 @@ using Moq;
 namespace DesktopOrganizer.Tests.Unit.Services;
 
 /// <summary>
-/// <see cref="AutostartService"/> contract. Store-publication A2: under package identity (Microsoft Store /
-/// MSIX) the service must not touch the HKCU <c>Run</c> key at all - the user controls the manifest
-/// <c>startupTask</c> in Windows Settings - while outside identity (Inno channel) it keeps its registry
-/// behaviour, now including the Task Manager flag under <c>StartupApproved\Run</c> (1.0.1: a Run value Windows
+/// <see cref="AutostartService"/> contract: the HKCU <c>Run</c> value is the source of truth, including the Task Manager flag under <c>StartupApproved\Run</c> (1.0.1: a Run value Windows
 /// disabled there counts as off, enabling clears the flag) and the Debug build's session-only mode (1.0.1: a
 /// developer build never registers <c>bin\Debug</c> for autostart). Registry assertions use disposable, per-test
 /// HKCU sub-keys (<c>Software\DesktopOrganizer.Tests\&lt;GUID&gt;\...</c>, via the internal constructor), never
@@ -21,7 +18,6 @@ public sealed class AutostartServiceTests : IDisposable
     private static readonly byte[] StartupApprovedDisabled = [0x03, 0, 0, 0, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x01];
     private static readonly byte[] StartupApprovedEnabledLegacy = [0x06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
-    private readonly Mock<IExternalLinkLauncher> _launcher = new();
     private readonly Mock<IAppLog> _log = new();
     private readonly string _valueName = AutostartService.InstallerValueName;
     private readonly string _rootKeyPath = @"Software\DesktopOrganizer.Tests\" + Guid.NewGuid().ToString("N");
@@ -41,61 +37,11 @@ public sealed class AutostartServiceTests : IDisposable
         Registry.CurrentUser.DeleteSubKeyTree(_rootKeyPath, throwOnMissingSubKey: false);
     }
 
-    /// <summary>Verifies that <see cref="AutostartService.IsManagedBySystem"/> mirrors the package identity.</summary>
-    /// <param name="packaged">Whether the process has package identity.</param>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void IsManagedBySystem_MirrorsPackageContext(bool packaged)
-    {
-        var sut = Build(packaged);
-
-        Assert.Equal(packaged, sut.IsManagedBySystem);
-    }
-
-    /// <summary>
-    /// Verifies that under identity the getter reports "off" without reading the registry: a Run value that
-    /// does exist under the service's value name is ignored.
-    /// </summary>
+    /// <summary>Verifies that the Run value is the source of truth.</summary>
     [Fact]
-    public void IsEnabled_Packaged_IsFalseEvenWhenRunValueExists()
+    public void IsEnabled_RoundTripsThroughTheRunValue()
     {
-        WriteRunValue("\"C:\\does\\not\\exist.exe\"");
-        var sut = Build(packaged: true);
-
-        Assert.False(sut.IsEnabled);
-    }
-
-    /// <summary>Verifies that under identity enabling autostart creates no Run value and logs a warning.</summary>
-    [Fact]
-    public void IsEnabled_SetTrue_Packaged_WritesNothingAndLogsWarning()
-    {
-        var sut = Build(packaged: true);
-
-        sut.IsEnabled = true;
-
-        Assert.Null(ReadRunValue());
-        _log.Verify(l => l.Warn("AutostartService", "WriteIgnoredPackaged"), Times.Once);
-    }
-
-    /// <summary>Verifies that under identity disabling autostart does not delete an existing Run value either.</summary>
-    [Fact]
-    public void IsEnabled_SetFalse_Packaged_LeavesExistingRunValueAlone()
-    {
-        WriteRunValue("\"C:\\does\\not\\exist.exe\"");
-        var sut = Build(packaged: true);
-
-        sut.IsEnabled = false;
-
-        Assert.NotNull(ReadRunValue());
-        _log.Verify(l => l.Warn("AutostartService", "WriteIgnoredPackaged"), Times.Once);
-    }
-
-    /// <summary>Verifies that outside identity the Run value is still the source of truth (Inno channel, unchanged behaviour).</summary>
-    [Fact]
-    public void IsEnabled_NotPackaged_RoundTripsThroughTheRunValue()
-    {
-        var sut = Build(packaged: false);
+        var sut = Build();
         Assert.False(sut.IsEnabled);
 
         sut.IsEnabled = true;
@@ -105,7 +51,6 @@ public sealed class AutostartServiceTests : IDisposable
         sut.IsEnabled = false;
         Assert.False(sut.IsEnabled);
         Assert.Null(ReadRunValue());
-        _log.Verify(l => l.Warn("AutostartService", "WriteIgnoredPackaged"), Times.Never);
     }
 
     /// <summary>
@@ -117,7 +62,7 @@ public sealed class AutostartServiceTests : IDisposable
     {
         WriteRunValue("\"C:\\does\\not\\exist.exe\"");
         WriteApprovedValue(StartupApprovedDisabled);
-        var sut = Build(packaged: false);
+        var sut = Build();
 
         Assert.False(sut.IsEnabled);
     }
@@ -133,7 +78,7 @@ public sealed class AutostartServiceTests : IDisposable
         var data = (byte[])StartupApprovedEnabledLegacy.Clone();
         data[0] = firstByte;
         WriteApprovedValue(data);
-        var sut = Build(packaged: false);
+        var sut = Build();
 
         Assert.True(sut.IsEnabled);
     }
@@ -148,7 +93,7 @@ public sealed class AutostartServiceTests : IDisposable
     {
         WriteRunValue("\"C:\\old\\path.exe\"");
         WriteApprovedValue(StartupApprovedDisabled);
-        var sut = Build(packaged: false);
+        var sut = Build();
 
         sut.IsEnabled = true;
 
@@ -161,7 +106,7 @@ public sealed class AutostartServiceTests : IDisposable
     [Fact]
     public void IsEnabled_SetTrue_WithoutStartupApprovedEntry_CreatesNone()
     {
-        var sut = Build(packaged: false);
+        var sut = Build();
 
         sut.IsEnabled = true;
 
@@ -175,7 +120,7 @@ public sealed class AutostartServiceTests : IDisposable
     {
         WriteRunValue("\"C:\\does\\not\\exist.exe\"");
         WriteApprovedValue(StartupApprovedDisabled);
-        var sut = Build(packaged: false);
+        var sut = Build();
 
         sut.IsEnabled = false;
 
@@ -191,7 +136,7 @@ public sealed class AutostartServiceTests : IDisposable
     public void IsEnabled_SessionOnly_RoundTripsInMemoryAndNeverTouchesRegistry()
     {
         WriteRunValue("\"C:\\does\\not\\exist.exe\"");
-        var sut = Build(packaged: false, persistsToRegistry: false);
+        var sut = Build(persistsToRegistry: false);
         Assert.False(sut.IsEnabled);
 
         sut.IsEnabled = true;
@@ -200,30 +145,10 @@ public sealed class AutostartServiceTests : IDisposable
         sut.IsEnabled = false;
         Assert.False(sut.IsEnabled);
         Assert.NotNull(ReadRunValue());
-        _log.Verify(l => l.Warn("AutostartService", "WriteIgnoredPackaged"), Times.Never);
     }
 
-    /// <summary>Verifies that <see cref="AutostartService.OpenSystemStartupSettings"/> asks the launcher for the system page exactly once.</summary>
-    [Fact]
-    public void OpenSystemStartupSettings_CallsLauncherOnce()
-    {
-        var sut = Build(packaged: true);
-
-        sut.OpenSystemStartupSettings();
-
-        _launcher.Verify(l => l.OpenStartupAppsSettings(), Times.Once);
-    }
-
-    /// <summary>Verifies the constructor rejects missing collaborators.</summary>
-    [Fact]
-    public void Constructor_NullCollaborators_Throw()
-    {
-        Assert.Throws<ArgumentNullException>(() => new AutostartService(null!, _launcher.Object));
-        Assert.Throws<ArgumentNullException>(() => new AutostartService(Mock.Of<IAppPackageContext>(), null!));
-    }
-
-    private AutostartService Build(bool packaged, bool persistsToRegistry = true) =>
-        new(Mock.Of<IAppPackageContext>(c => c.IsPackaged == packaged), _launcher.Object, _log.Object, persistsToRegistry, _valueName, _runKeyPath, _approvedKeyPath);
+    private AutostartService Build(bool persistsToRegistry = true) =>
+        new(_log.Object, persistsToRegistry, _valueName, _runKeyPath, _approvedKeyPath);
 
     private void WriteRunValue(string data)
     {

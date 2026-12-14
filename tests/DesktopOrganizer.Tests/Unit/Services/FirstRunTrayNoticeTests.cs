@@ -8,7 +8,7 @@ using Moq;
 namespace DesktopOrganizer.Tests.Unit.Services;
 
 /// <summary>
-/// Store-publication B2: <see cref="FirstRunTrayNotice"/> shows the "the app lives in the tray" balloon exactly
+/// <see cref="FirstRunTrayNotice"/> shows the "the app lives in the tray" balloon exactly
 /// when the load status is <see cref="StateLoadStatus.FirstRun"/> on a writable session, at most once, with
 /// localized text, and persists nothing.
 /// </summary>

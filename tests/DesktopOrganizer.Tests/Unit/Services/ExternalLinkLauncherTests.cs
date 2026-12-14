@@ -118,14 +118,4 @@ public class ExternalLinkLauncherTests
             l => l.Warn("ExternalLinkLauncher", "OpenUrlRejected", It.IsAny<KeyValuePair<string, object?>[]>()),
             Times.Once);
     }
-
-    /// <summary>
-    /// Verifies the URI <see cref="ExternalLinkLauncher.OpenStartupAppsSettings"/> hands to the shell is the fixed
-    /// "Startup apps" page (the method itself is not invoked here: it would open the real Settings app).
-    /// </summary>
-    [Fact]
-    public void StartupAppsSettingsUri_IsTheStartupAppsPage()
-    {
-        Assert.Equal("ms-settings:startupapps", ExternalLinkLauncher.StartupAppsSettingsUri);
-    }
 }

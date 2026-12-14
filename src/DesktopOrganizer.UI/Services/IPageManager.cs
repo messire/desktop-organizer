@@ -1,4 +1,4 @@
-using DesktopOrganizer.UI.Models;
+﻿using DesktopOrganizer.UI.Models;
 
 namespace DesktopOrganizer.UI.Services;
 
@@ -127,6 +127,17 @@ public interface IPageManager
     /// <param name="pageId">The page identifier to rename.</param>
     /// <param name="newName">The candidate new name.</param>
     PageRenameResult RenamePage(string pageId, string? newName);
+
+    /// <summary>
+    /// Sets (or, with <see langword="null"/>, removes) the system monitor of <paramref name="pageId"/>
+    /// (<c>pages.items[].systemMonitor</c>, schema v7 revision 1). Only the in-memory page list changes: the caller
+    /// decides how urgently to persist (<c>IApplicationStateService.RequestSave</c> for a geometry tweak, <c>SaveNow</c>
+    /// for an add/remove), and no event is raised — <c>SystemMonitorManager</c> is the single writer and reacts itself.
+    /// </summary>
+    /// <param name="pageId">The page identifier.</param>
+    /// <param name="state">The new monitor state, or <see langword="null"/> for "no monitor on this page".</param>
+    /// <returns><see langword="true"/> if the page exists and its state changed.</returns>
+    bool SetSystemMonitor(string pageId, SystemMonitorState? state);
 
     /// <summary>
     /// Persists the pages list and the current page to settings.

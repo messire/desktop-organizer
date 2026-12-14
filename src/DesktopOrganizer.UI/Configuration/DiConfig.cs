@@ -88,7 +88,8 @@ public static class DiConfig
             sp.GetRequiredService<IStatusNotifier>(),
             sp.GetRequiredService<IDesktopIconsService>(),
             appLog: null,
-            storageOrphans: sp.GetRequiredService<ManagedStorageOrphansViewModel>()));
+            storageOrphans: sp.GetRequiredService<ManagedStorageOrphansViewModel>(),
+            systemMonitor: sp.GetRequiredService<SystemMonitorSettingsViewModel>()));
         services.AddTransient<ChildWindowViewModel>();       // Per-panel VM — has file state
         services.AddSingleton<LayoutSnapshotsViewModel>();  // Snapshots section VM
         services.AddSingleton<AboutViewModel>();            // About section VM (release-hardening-1.0.md §G2)
@@ -212,5 +213,23 @@ public static class DiConfig
                 sp.GetRequiredService<IPanelSelectionCoordinator>(),
                 sp.GetRequiredService<IWindowManager>()));
         services.AddTransient<SystemIconsPanelWindow>();
+
+        // System monitor (docs/PLANS/system-monitor-plan.md): one window per page that has a monitor, created by the
+        // manager through the factory (a NEW window per call) and leased metrics only while visible.
+        services.AddSingleton<ISystemMonitorManager>(sp =>
+            new SystemMonitorManager(
+                sp.GetRequiredService<IPageManager>(),
+                sp.GetRequiredService<IApplicationStateService>(),
+                sp.GetRequiredService<ISystemMetricsService>(),
+                () => sp.GetRequiredService<SystemMonitorWindow>()));
+        services.AddSingleton<SystemMonitorSettingsViewModel>();
+        services.AddTransient<SystemMonitorWindow>(sp =>
+            new SystemMonitorWindow(
+                sp.GetRequiredService<IDesktopIntegrationService>(),
+                sp.GetRequiredService<IDesktopScaleProvider>(),
+                sp.GetRequiredService<IMonitorService>(),
+                sp.GetRequiredService<ISystemMetricsService>(),
+                sp.GetRequiredService<ILocalizationService>(),
+                sp.GetRequiredService<ILayoutEditModeService>()));
     }
 }

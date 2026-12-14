@@ -1,4 +1,4 @@
-using System.Windows.Threading;
+﻿using System.Windows.Threading;
 using DesktopOrganizer.Services.Abstractions;
 using DesktopOrganizer.UI.Models;
 using DesktopOrganizer.UI.Services;
@@ -50,6 +50,7 @@ public sealed class ShellRecoveryCoordinator : IDisposable
     private readonly IDesktopScaleProvider _desktopScale;
     private readonly Func<TimeSpan, Action, IDisposable> _schedule;
     private readonly DesktopLayerRecoveryPolicy _policy;
+    private readonly Action? _reassertSystemMonitor;
 
     private IDisposable? _pending;
     private bool _started;
@@ -78,6 +79,10 @@ public sealed class ShellRecoveryCoordinator : IDisposable
     /// calling thread's dispatcher. Injectable for tests.
     /// </param>
     /// <param name="policy">Coalescing/retry policy; <see langword="null"/> uses the defaults.</param>
+    /// <param name="reassertSystemMonitor">
+    /// Re-asserts the system monitor window once per recovery (rebuilds it when it died with the shell);
+    /// <see langword="null"/> when there is none.
+    /// </param>
     public ShellRecoveryCoordinator(
         IExplorerRestartMonitor monitor,
         IWindowManager windowManager,
@@ -88,7 +93,8 @@ public sealed class ShellRecoveryCoordinator : IDisposable
         IAppLog log,
         IDesktopScaleProvider desktopScale,
         Func<TimeSpan, Action, IDisposable>? schedule = null,
-        DesktopLayerRecoveryPolicy? policy = null)
+        DesktopLayerRecoveryPolicy? policy = null,
+        Action? reassertSystemMonitor = null)
     {
         ArgumentNullException.ThrowIfNull(monitor);
         ArgumentNullException.ThrowIfNull(windowManager);
@@ -109,6 +115,7 @@ public sealed class ShellRecoveryCoordinator : IDisposable
         _desktopScale = desktopScale;
         _schedule = schedule ?? ScheduleOnDispatcher;
         _policy = policy ?? new DesktopLayerRecoveryPolicy();
+        _reassertSystemMonitor = reassertSystemMonitor;
     }
 
     /// <summary>
@@ -236,6 +243,11 @@ public sealed class ShellRecoveryCoordinator : IDisposable
         // Reset first: the sidebar's placement step below must talk to the NEW Explorer instance.
         TryRun(() => _virtualDesktop.Reset(), "VirtualDesktopResetFailed");
         TryRun(_systemIconsPanel.ReassertAfterShellRestart, "SidebarReassertFailed");
+        if (_reassertSystemMonitor is not null)
+        {
+            TryRun(_reassertSystemMonitor, "SystemMonitorReassertFailed");
+        }
+
         TryRun(() => _trayIconManager.SetDesktopIconsVisible(_desktopIcons.AreIconsVisible), "TraySyncFailed");
 
         var data = new[]

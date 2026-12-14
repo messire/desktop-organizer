@@ -43,6 +43,9 @@
 
     <ItemGroup>
         <Content Include="Resources\app.ico" CopyToOutputDirectory="PreserveNewest"/>
+        <!-- System monitor world map (Natural Earth 110m land, public domain; see THIRD_PARTY_NOTICES.md). Read through
+             Assembly.GetManifestResourceStream by Rendering/Monitor/WorldMapGeometry.cs. -->
+        <EmbeddedResource Include="Resources\Assets\WorldMap.path.txt" LogicalName="DesktopOrganizer.UI.Resources.Assets.WorldMap.path.txt"/>
     </ItemGroup>
 
     <ItemGroup>

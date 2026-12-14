@@ -1171,4 +1171,132 @@
     <value>DesktopOrganizer готов к работе</value>
   </data>
   <!-- ==== END Store channel / first run ==== -->
+  <!-- ==== BEGIN System monitor (SystemMonitor_, Settings_SystemMonitor_) ==== -->
+  <data name="Settings_Nav_SystemMonitor" xml:space="preserve">
+    <value>Системный монитор</value>
+  </data>
+  <data name="Settings_SystemMonitor_OnPage_Header" xml:space="preserve">
+    <value>Монитор на этой странице</value>
+  </data>
+  <data name="Settings_SystemMonitor_OnPage_Description" xml:space="preserve">
+    <value>Полоса с часами, дисками, ЦП, сетью и списками процессов.</value>
+  </data>
+  <data name="Settings_SystemMonitor_Add_Button" xml:space="preserve">
+    <value>Добавить</value>
+  </data>
+  <data name="Settings_SystemMonitor_Remove_Button" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="Settings_SystemMonitor_Blocks_Header" xml:space="preserve">
+    <value>Блоки</value>
+  </data>
+  <data name="Settings_SystemMonitor_NoMonitor_Message" xml:space="preserve">
+    <value>Сначала добавьте монитор на эту страницу.</value>
+  </data>
+  <data name="Settings_SystemMonitor_PingHost_Header" xml:space="preserve">
+    <value>Хост для ping</value>
+  </data>
+  <data name="Settings_SystemMonitor_PingHost_Description" xml:space="preserve">
+    <value>Имя хоста или IP-адрес для измерения ping.</value>
+  </data>
+  <data name="Settings_SystemMonitor_WanIp_Header" xml:space="preserve">
+    <value>Показывать внешний IP</value>
+  </data>
+  <data name="Settings_SystemMonitor_WanIp_Description" xml:space="preserve">
+    <value>Узнаёт ваш публичный адрес раз в 15 минут.</value>
+  </data>
+  <data name="Settings_SystemMonitor_WanIp_Privacy" xml:space="preserve">
+    <value>По умолчанию выключено: отправляется запрос стороннему веб-сервису.</value>
+  </data>
+  <data name="SystemMonitor_Window_Title" xml:space="preserve">
+    <value>Системный монитор</value>
+  </data>
+  <data name="SystemMonitor_Block_Clock" xml:space="preserve">
+    <value>Часы и дата</value>
+  </data>
+  <data name="SystemMonitor_Block_Disks" xml:space="preserve">
+    <value>Диски</value>
+  </data>
+  <data name="SystemMonitor_Block_Cpu" xml:space="preserve">
+    <value>Ядра ЦП</value>
+  </data>
+  <data name="SystemMonitor_Block_Net" xml:space="preserve">
+    <value>График сети</value>
+  </data>
+  <data name="SystemMonitor_Block_TopCpu" xml:space="preserve">
+    <value>Топ по ЦП</value>
+  </data>
+  <data name="SystemMonitor_Block_TopGpu" xml:space="preserve">
+    <value>Топ по GPU</value>
+  </data>
+  <data name="SystemMonitor_Block_TopRam" xml:space="preserve">
+    <value>Топ по ОЗУ</value>
+  </data>
+  <data name="SystemMonitor_Block_Ip" xml:space="preserve">
+    <value>IP-адреса</value>
+  </data>
+  <data name="SystemMonitor_Block_Ping" xml:space="preserve">
+    <value>Ping и статус</value>
+  </data>
+  <data name="SystemMonitor_Block_Map" xml:space="preserve">
+    <value>Карта мира</value>
+  </data>
+  <data name="SystemMonitor_Label_TopCpu" xml:space="preserve">
+    <value>ТОП ЦП</value>
+  </data>
+  <data name="SystemMonitor_Label_TopGpu" xml:space="preserve">
+    <value>ТОП GPU</value>
+  </data>
+  <data name="SystemMonitor_Label_TopRam" xml:space="preserve">
+    <value>ТОП ОЗУ</value>
+  </data>
+  <data name="SystemMonitor_Label_Up" xml:space="preserve">
+    <value>ИСХ</value>
+  </data>
+  <data name="SystemMonitor_Label_Down" xml:space="preserve">
+    <value>ВХ</value>
+  </data>
+  <data name="SystemMonitor_Label_Free" xml:space="preserve">
+    <value>СВОБОДНО</value>
+  </data>
+  <data name="SystemMonitor_Label_Lan" xml:space="preserve">
+    <value>LAN</value>
+  </data>
+  <data name="SystemMonitor_Label_Wan" xml:space="preserve">
+    <value>WAN</value>
+  </data>
+  <data name="SystemMonitor_Label_Ping" xml:space="preserve">
+    <value>Ping</value>
+  </data>
+  <data name="SystemMonitor_Label_Status" xml:space="preserve">
+    <value>Статус</value>
+  </data>
+  <data name="SystemMonitor_Label_Connected" xml:space="preserve">
+    <value>Подключено</value>
+  </data>
+  <data name="SystemMonitor_Label_NoReply" xml:space="preserve">
+    <value>Нет ответа</value>
+  </data>
+  <data name="SystemMonitor_Label_NotAvailable" xml:space="preserve">
+    <value>н/д</value>
+  </data>
+  <data name="SystemMonitor_Unit_B" xml:space="preserve">
+    <value>Б</value>
+  </data>
+  <data name="SystemMonitor_Unit_KB" xml:space="preserve">
+    <value>КБ</value>
+  </data>
+  <data name="SystemMonitor_Unit_MB" xml:space="preserve">
+    <value>МБ</value>
+  </data>
+  <data name="SystemMonitor_Unit_GB" xml:space="preserve">
+    <value>ГБ</value>
+  </data>
+  <data name="SystemMonitor_Unit_TB" xml:space="preserve">
+    <value>ТБ</value>
+  </data>
+  <data name="SystemMonitor_Unit_Ms" xml:space="preserve">
+    <value>мс</value>
+  </data>
+  <!-- ==== END System monitor ==== -->
 </root>

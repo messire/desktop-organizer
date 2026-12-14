@@ -1176,4 +1176,132 @@
     <value>DesktopOrganizer is ready</value>
   </data>
   <!-- ==== END Store channel / first run ==== -->
+  <!-- ==== BEGIN System monitor (SystemMonitor_, Settings_SystemMonitor_) ==== -->
+  <data name="Settings_Nav_SystemMonitor" xml:space="preserve">
+    <value>System monitor</value>
+  </data>
+  <data name="Settings_SystemMonitor_OnPage_Header" xml:space="preserve">
+    <value>Monitor on this page</value>
+  </data>
+  <data name="Settings_SystemMonitor_OnPage_Description" xml:space="preserve">
+    <value>A strip with the clock, disks, CPU, network and top processes.</value>
+  </data>
+  <data name="Settings_SystemMonitor_Add_Button" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Settings_SystemMonitor_Remove_Button" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Settings_SystemMonitor_Blocks_Header" xml:space="preserve">
+    <value>Blocks</value>
+  </data>
+  <data name="Settings_SystemMonitor_NoMonitor_Message" xml:space="preserve">
+    <value>Add a monitor to this page first.</value>
+  </data>
+  <data name="Settings_SystemMonitor_PingHost_Header" xml:space="preserve">
+    <value>Ping host</value>
+  </data>
+  <data name="Settings_SystemMonitor_PingHost_Description" xml:space="preserve">
+    <value>Host name or IP address the ping line measures.</value>
+  </data>
+  <data name="Settings_SystemMonitor_WanIp_Header" xml:space="preserve">
+    <value>Show WAN IP</value>
+  </data>
+  <data name="Settings_SystemMonitor_WanIp_Description" xml:space="preserve">
+    <value>Looks up your public address every 15 minutes.</value>
+  </data>
+  <data name="Settings_SystemMonitor_WanIp_Privacy" xml:space="preserve">
+    <value>Off by default: it sends a request to a third-party web service.</value>
+  </data>
+  <data name="SystemMonitor_Window_Title" xml:space="preserve">
+    <value>System monitor</value>
+  </data>
+  <data name="SystemMonitor_Block_Clock" xml:space="preserve">
+    <value>Clock and date</value>
+  </data>
+  <data name="SystemMonitor_Block_Disks" xml:space="preserve">
+    <value>Disks</value>
+  </data>
+  <data name="SystemMonitor_Block_Cpu" xml:space="preserve">
+    <value>CPU cores</value>
+  </data>
+  <data name="SystemMonitor_Block_Net" xml:space="preserve">
+    <value>Network graph</value>
+  </data>
+  <data name="SystemMonitor_Block_TopCpu" xml:space="preserve">
+    <value>Top CPU</value>
+  </data>
+  <data name="SystemMonitor_Block_TopGpu" xml:space="preserve">
+    <value>Top GPU</value>
+  </data>
+  <data name="SystemMonitor_Block_TopRam" xml:space="preserve">
+    <value>Top RAM</value>
+  </data>
+  <data name="SystemMonitor_Block_Ip" xml:space="preserve">
+    <value>IP addresses</value>
+  </data>
+  <data name="SystemMonitor_Block_Ping" xml:space="preserve">
+    <value>Ping and status</value>
+  </data>
+  <data name="SystemMonitor_Block_Map" xml:space="preserve">
+    <value>World map</value>
+  </data>
+  <data name="SystemMonitor_Label_TopCpu" xml:space="preserve">
+    <value>TOP CPU</value>
+  </data>
+  <data name="SystemMonitor_Label_TopGpu" xml:space="preserve">
+    <value>TOP GPU</value>
+  </data>
+  <data name="SystemMonitor_Label_TopRam" xml:space="preserve">
+    <value>TOP RAM</value>
+  </data>
+  <data name="SystemMonitor_Label_Up" xml:space="preserve">
+    <value>UP</value>
+  </data>
+  <data name="SystemMonitor_Label_Down" xml:space="preserve">
+    <value>DN</value>
+  </data>
+  <data name="SystemMonitor_Label_Free" xml:space="preserve">
+    <value>FREE</value>
+  </data>
+  <data name="SystemMonitor_Label_Lan" xml:space="preserve">
+    <value>Lan</value>
+  </data>
+  <data name="SystemMonitor_Label_Wan" xml:space="preserve">
+    <value>Wan</value>
+  </data>
+  <data name="SystemMonitor_Label_Ping" xml:space="preserve">
+    <value>Ping</value>
+  </data>
+  <data name="SystemMonitor_Label_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="SystemMonitor_Label_Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="SystemMonitor_Label_NoReply" xml:space="preserve">
+    <value>No reply</value>
+  </data>
+  <data name="SystemMonitor_Label_NotAvailable" xml:space="preserve">
+    <value>n/a</value>
+  </data>
+  <data name="SystemMonitor_Unit_B" xml:space="preserve">
+    <value>B</value>
+  </data>
+  <data name="SystemMonitor_Unit_KB" xml:space="preserve">
+    <value>KB</value>
+  </data>
+  <data name="SystemMonitor_Unit_MB" xml:space="preserve">
+    <value>MB</value>
+  </data>
+  <data name="SystemMonitor_Unit_GB" xml:space="preserve">
+    <value>GB</value>
+  </data>
+  <data name="SystemMonitor_Unit_TB" xml:space="preserve">
+    <value>TB</value>
+  </data>
+  <data name="SystemMonitor_Unit_Ms" xml:space="preserve">
+    <value>ms</value>
+  </data>
+  <!-- ==== END System monitor ==== -->
 </root>

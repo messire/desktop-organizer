@@ -1,4 +1,4 @@
-using System.Windows.Controls;
+﻿using System.Windows.Controls;
 using DesktopOrganizer.UI.Views.Settings;
 
 namespace DesktopOrganizer.Tests.Unit.Views;
@@ -31,6 +31,7 @@ public class SettingsSectionsInitializeTests
         typeof(NewPanelDefaultsSection),
         typeof(PagesSection),
         typeof(SystemIconsSection),
+        typeof(SystemMonitorSection),
         typeof(BackupSection),
         typeof(AboutSection),
     ];

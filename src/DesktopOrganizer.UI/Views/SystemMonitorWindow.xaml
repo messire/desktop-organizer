@@ -1,0 +1,38 @@
+﻿<Window x:Class="DesktopOrganizer.UI.Views.SystemMonitorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DesktopOrganizer.UI.Controls"
+        xmlns:loc="clr-namespace:DesktopOrganizer.UI.Localization"
+        Title="{loc:Loc SystemMonitor_Window_Title}"
+        AutomationProperties.Name="{loc:Loc SystemMonitor_Window_Title}"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        AllowsTransparency="True"
+        Background="Transparent"
+        WindowStartupLocation="Manual"
+        ShowActivated="False"
+        MinWidth="160"
+        MinHeight="48">
+    <!--
+        The system monitor window (ADR-007 pattern: its own window type, not a ChildWindow). A layered window like the
+        fence panels (G0: the layered path costs no more than an opaque one at 1 Hz); everything visible is drawn by
+        SystemMonitorSurface from the theme's Theme.* brushes, so nothing here hard-codes a colour. Embedding into
+        the desktop layer and the desktop-band keeping are done in code-behind after the HWND exists.
+    -->
+    <Grid>
+        <controls:SystemMonitorSurface x:Name="Surface"/>
+        <Border x:Name="ResizeGrip"
+                Width="16" Height="16"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                CornerRadius="0,0,6,0"
+                Opacity="0.6"
+                Cursor="SizeNWSE"
+                Background="{DynamicResource Theme.Surface.Card}">
+            <Path Data="M 5,13 L 13,5 M 9,13 L 13,9"
+                  Stroke="{DynamicResource Theme.Text.Secondary}"
+                  StrokeThickness="1.2"
+                  IsHitTestVisible="False"/>
+        </Border>
+    </Grid>
+</Window>

@@ -683,6 +683,42 @@
   <data name="Settings_About_Update_ViewRelease_Button" xml:space="preserve">
     <value>Открыть релиз</value>
   </data>
+  <data name="Settings_About_Update_Channel_Description" xml:space="preserve">
+    <value>Стабильный: проверенные релизы. Предварительный: ранние сборки с новыми функциями.</value>
+  </data>
+  <data name="Settings_About_Update_Channel_Header" xml:space="preserve">
+    <value>Канал обновлений</value>
+  </data>
+  <data name="Settings_About_Update_Channel_Preview" xml:space="preserve">
+    <value>Предварительный</value>
+  </data>
+  <data name="Settings_About_Update_Channel_Stable" xml:space="preserve">
+    <value>Стабильный</value>
+  </data>
+  <data name="Settings_About_Update_Downloading_Format" xml:space="preserve">
+    <value>Загрузка {0}… {1}%</value>
+  </data>
+  <data name="Settings_About_Update_InstallButton" xml:space="preserve">
+    <value>Установить</value>
+  </data>
+  <data name="Settings_About_Update_InstallFailed_Format" xml:space="preserve">
+    <value>Не удалось установить обновление: {0}</value>
+  </data>
+  <data name="Settings_About_Update_InstallFailed_Storage" xml:space="preserve">
+    <value>не удалось сохранить файл</value>
+  </data>
+  <data name="Settings_About_Update_InstallFailed_Verification" xml:space="preserve">
+    <value>скачанный файл не прошёл проверку целостности</value>
+  </data>
+  <data name="Settings_About_Update_Installing" xml:space="preserve">
+    <value>Идёт установка. DesktopOrganizer закроется и запустится снова.</value>
+  </data>
+  <data name="Settings_About_Update_RollbackAvailable_Format" xml:space="preserve">
+    <value>Доступна стабильная версия {0}. Она заменит предварительную сборку {1}.</value>
+  </data>
+  <data name="Settings_About_Update_RollbackButton_Format" xml:space="preserve">
+    <value>Откатиться до {0}</value>
+  </data>
   <data name="Settings_About_Links_Header" xml:space="preserve">
     <value>Ссылки</value>
   </data>

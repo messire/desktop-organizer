@@ -16,8 +16,18 @@ namespace DesktopOrganizer.Tests.Unit.ViewModels;
 [Trait(UnitTests, "DesktopOrganizer.UI")]
 public class AboutViewModelTests
 {
+    private const string ReleaseUrl = "https://github.com/messire/desktop-organizer/releases/tag/v1.3.0";
+
     private readonly Mock<IUpdateCheckService> _updateCheckServiceMock = new(MockBehavior.Strict);
     private readonly Mock<IExternalLinkLauncher> _linkLauncherMock = new(MockBehavior.Strict);
+    private readonly Mock<IUpdateInstaller> _updateInstallerMock = new(MockBehavior.Strict);
+    private readonly Mock<IAppSettings> _appSettings = new();
+
+    /// <summary>Initializes a new instance of the <see cref="AboutViewModelTests"/> class with a Stable-channel settings stub that remembers writes.</summary>
+    public AboutViewModelTests()
+    {
+        _appSettings.SetupProperty(s => s.UpdateChannel, "Stable");
+    }
 
     /// <summary>
     /// Verifies that <see cref="AboutViewModel.IsChecking"/> is <see langword="true"/> for the whole
@@ -27,7 +37,7 @@ public class AboutViewModelTests
     public async Task CheckForUpdatesAsync_WhileInFlight_IsCheckingIsTrueUntilItCompletes()
     {
         var tcs = new TaskCompletionSource<UpdateCheckResult>();
-        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<CancellationToken>())).Returns(tcs.Task);
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>())).Returns(tcs.Task);
         var sut = BuildSut();
 
         var checkTask = sut.CheckForUpdatesAsync();
@@ -48,7 +58,7 @@ public class AboutViewModelTests
     [Fact]
     public void CheckForUpdatesCommand_Execute_RunsTheCheck()
     {
-        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<CancellationToken>()))
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(UpdateCheckResult.UpToDate());
         var sut = BuildSut();
 
@@ -69,7 +79,7 @@ public class AboutViewModelTests
     public async Task CheckForUpdatesAsync_SecondCallWhileFirstInFlight_IsIgnored()
     {
         var tcs = new TaskCompletionSource<UpdateCheckResult>();
-        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<CancellationToken>())).Returns(tcs.Task);
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>())).Returns(tcs.Task);
         var sut = BuildSut();
 
         var firstCall = sut.CheckForUpdatesAsync();
@@ -78,14 +88,14 @@ public class AboutViewModelTests
         tcs.SetResult(UpdateCheckResult.UpToDate());
         await firstCall;
 
-        _updateCheckServiceMock.Verify(s => s.CheckForUpdatesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _updateCheckServiceMock.Verify(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     /// <summary>Verifies the <see cref="UpdateCheckStatus.UpToDate"/> status text.</summary>
     [Fact]
     public async Task CheckForUpdatesAsync_UpToDate_SetsUpToDateStatusText()
     {
-        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<CancellationToken>()))
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(UpdateCheckResult.UpToDate());
         var sut = BuildSut();
 
@@ -102,8 +112,8 @@ public class AboutViewModelTests
     [Fact]
     public async Task CheckForUpdatesAsync_UpdateAvailable_SetsFormattedStatusTextAndReleaseLink()
     {
-        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(UpdateCheckResult.UpdateAvailable("1.3.0", "https://github.com/messire/DesktopOrganizer/releases/tag/v1.3.0"));
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UpdateCheckResult.UpdateAvailable("1.3.0", "https://github.com/messire/desktop-organizer/releases/tag/v1.3.0"));
         var sut = BuildSut();
 
         await sut.CheckForUpdatesAsync();
@@ -116,7 +126,7 @@ public class AboutViewModelTests
     [Fact]
     public async Task CheckForUpdatesAsync_NoReleases_SetsNoReleasesStatusText()
     {
-        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<CancellationToken>()))
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(UpdateCheckResult.NoReleases());
         var sut = BuildSut();
 
@@ -137,7 +147,7 @@ public class AboutViewModelTests
     [InlineData(UpdateCheckFailureKind.Unexpected, "Couldn't check for updates: unknown error")]
     public async Task CheckForUpdatesAsync_Failed_SetsReasonSpecificStatusText(UpdateCheckFailureKind kind, string expectedStatusText)
     {
-        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<CancellationToken>()))
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(UpdateCheckResult.Failed(kind));
         var sut = BuildSut();
 
@@ -156,9 +166,9 @@ public class AboutViewModelTests
     public async Task CheckForUpdatesAsync_HotLanguageSwitch_ReTranslatesStatusText()
     {
         var localization = TestLocalization.English;
-        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<CancellationToken>()))
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(UpdateCheckResult.UpToDate());
-        var sut = new AboutViewModel(_updateCheckServiceMock.Object, _linkLauncherMock.Object, localization, Mock.Of<IAppPackageContext>());
+        var sut = new AboutViewModel(_updateCheckServiceMock.Object, _updateInstallerMock.Object, _appSettings.Object, _linkLauncherMock.Object, localization, Mock.Of<IAppPackageContext>());
 
         await sut.CheckForUpdatesAsync();
         Assert.Equal("You're up to date.", sut.StatusText);
@@ -185,8 +195,8 @@ public class AboutViewModelTests
     [Fact]
     public async Task OpenReleaseCommand_AfterUpdateAvailable_OpensExactReleaseUrl()
     {
-        const string releaseUrl = "https://github.com/messire/DesktopOrganizer/releases/tag/v1.3.0";
-        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<CancellationToken>()))
+        const string releaseUrl = "https://github.com/messire/desktop-organizer/releases/tag/v1.3.0";
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(UpdateCheckResult.UpdateAvailable("1.3.0", releaseUrl));
         _linkLauncherMock.Setup(l => l.OpenUrl(releaseUrl));
         var sut = BuildSut();
@@ -251,7 +261,7 @@ public class AboutViewModelTests
 
         await sut.CheckForUpdatesAsync();
 
-        _updateCheckServiceMock.Verify(s => s.CheckForUpdatesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _updateCheckServiceMock.Verify(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()), Times.Never);
         Assert.False(sut.IsChecking);
         Assert.Equal(string.Empty, sut.StatusText);
     }
@@ -269,9 +279,172 @@ public class AboutViewModelTests
         Assert.EndsWith("Logs", sut.LogsFolderPath, StringComparison.Ordinal);
     }
 
+    /// <summary>Verifies that the persisted channel selects the matching picker entry, and that Stable is first and the fallback.</summary>
+    /// <param name="persisted">The raw <c>user.config</c> value.</param>
+    /// <param name="expected">The channel the picker must show.</param>
+    [Theory]
+    [InlineData("Stable", UpdateChannel.Stable)]
+    [InlineData("Preview", UpdateChannel.Preview)]
+    [InlineData("", UpdateChannel.Stable)]
+    [InlineData("Nightly", UpdateChannel.Stable)]
+    public void Constructor_SelectsPersistedChannel(string persisted, UpdateChannel expected)
+    {
+        _appSettings.Object.UpdateChannel = persisted;
+
+        var sut = BuildSut();
+
+        Assert.Equal(expected, sut.SelectedChannelOption.Channel);
+        Assert.Equal(new[] { UpdateChannel.Stable, UpdateChannel.Preview }, sut.ChannelOptions.Select(o => o.Channel));
+        Assert.Equal(new[] { "Stable", "Preview" }, sut.ChannelOptions.Select(o => o.DisplayName));
+    }
+
+    /// <summary>Verifies that picking a channel persists it at once and clears the previous channel's result.</summary>
+    [Fact]
+    public async Task SelectedChannelOption_Set_PersistsAndClearsPreviousResult()
+    {
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(UpdateChannel.Stable, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UpdateCheckResult.UpdateAvailable("1.3.0", ReleaseUrl, Package("1.3.0")));
+        var sut = BuildSut();
+        await sut.CheckForUpdatesAsync();
+        Assert.True(sut.CanInstall);
+
+        sut.SelectedChannelOption = sut.ChannelOptions[1];
+
+        Assert.Equal("Preview", _appSettings.Object.UpdateChannel);
+        _appSettings.Verify(s => s.Save(), Times.Once);
+        Assert.Equal(string.Empty, sut.StatusText);
+        Assert.False(sut.HasReleaseLink);
+        Assert.False(sut.CanInstall);
+    }
+
+    /// <summary>Verifies that the check asks for the selected channel's releases.</summary>
+    [Fact]
+    public async Task CheckForUpdatesAsync_PreviewSelected_ChecksPreviewChannel()
+    {
+        _appSettings.Object.UpdateChannel = "Preview";
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(UpdateChannel.Preview, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UpdateCheckResult.UpToDate());
+        var sut = BuildSut();
+
+        await sut.CheckForUpdatesAsync();
+
+        _updateCheckServiceMock.Verify(s => s.CheckForUpdatesAsync(UpdateChannel.Preview, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>Verifies the rollback status text, the rollback button caption and that install is offered.</summary>
+    [Fact]
+    public async Task CheckForUpdatesAsync_RollbackAvailable_OffersRollback()
+    {
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UpdateCheckResult.RollbackAvailable("1.0.1", ReleaseUrl, Package("1.0.1")));
+        var sut = BuildSut();
+
+        await sut.CheckForUpdatesAsync();
+
+        Assert.StartsWith("Stable version 1.0.1 is available. It replaces preview build ", sut.StatusText, StringComparison.Ordinal);
+        Assert.Equal("Roll back to 1.0.1", sut.InstallButtonText);
+        Assert.True(sut.CanInstall);
+        Assert.True(sut.HasReleaseLink);
+    }
+
+    /// <summary>Verifies that an update whose release has no verifiable installer offers only the release page.</summary>
+    [Fact]
+    public async Task CheckForUpdatesAsync_UpdateWithoutPackage_OffersOnlyReleasePage()
+    {
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UpdateCheckResult.UpdateAvailable("1.3.0", ReleaseUrl));
+        var sut = BuildSut();
+
+        await sut.CheckForUpdatesAsync();
+
+        Assert.False(sut.CanInstall);
+        Assert.False(sut.InstallUpdateCommand.CanExecute(null));
+        Assert.True(sut.HasReleaseLink);
+    }
+
+    /// <summary>Verifies the happy path: download, verified, installer started, status says the app will restart.</summary>
+    [Fact]
+    public async Task InstallUpdateAsync_DownloadSucceeds_LaunchesInstaller()
+    {
+        var package = Package("1.3.0");
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UpdateCheckResult.UpdateAvailable("1.3.0", ReleaseUrl, package));
+        _updateInstallerMock.Setup(i => i.DownloadAsync(package, It.IsAny<IProgress<double>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UpdateDownloadResult.Success(@"C:\Temp\DesktopOrganizer-Setup-1.3.0.exe"));
+        _updateInstallerMock.Setup(i => i.LaunchInstaller(@"C:\Temp\DesktopOrganizer-Setup-1.3.0.exe")).Returns(true);
+        var sut = BuildSut();
+        await sut.CheckForUpdatesAsync();
+        Assert.Equal("Install", sut.InstallButtonText);
+
+        await sut.InstallUpdateAsync();
+
+        _updateInstallerMock.Verify(i => i.LaunchInstaller(@"C:\Temp\DesktopOrganizer-Setup-1.3.0.exe"), Times.Once);
+        Assert.Equal("Installing. DesktopOrganizer will close and start again.", sut.StatusText);
+        Assert.False(sut.IsInstalling);
+        Assert.False(sut.CanInstall);
+    }
+
+    /// <summary>Verifies that a failed verification never starts anything and explains why.</summary>
+    [Fact]
+    public async Task InstallUpdateAsync_VerificationFails_DoesNotLaunchAndShowsReason()
+    {
+        var package = Package("1.3.0");
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UpdateCheckResult.UpdateAvailable("1.3.0", ReleaseUrl, package));
+        _updateInstallerMock.Setup(i => i.DownloadAsync(package, It.IsAny<IProgress<double>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UpdateDownloadResult.Failed(UpdateDownloadFailureKind.VerificationFailed));
+        var sut = BuildSut();
+        await sut.CheckForUpdatesAsync();
+
+        await sut.InstallUpdateAsync();
+
+        _updateInstallerMock.Verify(i => i.LaunchInstaller(It.IsAny<string>()), Times.Never);
+        Assert.Equal("Couldn't install the update: the downloaded file failed the integrity check", sut.StatusText);
+        Assert.True(sut.CanInstall);
+    }
+
+    /// <summary>Verifies that an installer that could not be started is reported, not silently ignored.</summary>
+    [Fact]
+    public async Task InstallUpdateAsync_LaunchFails_ShowsUnknownError()
+    {
+        var package = Package("1.3.0");
+        _updateCheckServiceMock.Setup(s => s.CheckForUpdatesAsync(It.IsAny<UpdateChannel>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UpdateCheckResult.UpdateAvailable("1.3.0", ReleaseUrl, package));
+        _updateInstallerMock.Setup(i => i.DownloadAsync(package, It.IsAny<IProgress<double>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(UpdateDownloadResult.Success("setup.exe"));
+        _updateInstallerMock.Setup(i => i.LaunchInstaller("setup.exe")).Returns(false);
+        var sut = BuildSut();
+        await sut.CheckForUpdatesAsync();
+
+        await sut.InstallUpdateAsync();
+
+        Assert.Equal("Couldn't install the update: unknown error", sut.StatusText);
+    }
+
+    /// <summary>Verifies that install is a no-op before any check offered something (the strict installer mock throws on any call).</summary>
+    [Fact]
+    public async Task InstallUpdateAsync_NothingOffered_DoesNothing()
+    {
+        var sut = BuildSut();
+
+        await sut.InstallUpdateAsync();
+
+        Assert.False(sut.IsInstalling);
+        Assert.Equal(string.Empty, sut.StatusText);
+    }
+
+    private static UpdatePackage Package(string version) => new(
+        version,
+        $"DesktopOrganizer-Setup-{version}.exe",
+        $"https://github.com/messire/desktop-organizer/releases/download/v{version}/DesktopOrganizer-Setup-{version}.exe",
+        new string('a', 64),
+        1024);
+
     private AboutViewModel BuildSut(bool isPackaged = false) =>
         new(
             _updateCheckServiceMock.Object,
+            _updateInstallerMock.Object,
+            _appSettings.Object,
             _linkLauncherMock.Object,
             TestLocalization.English,
             Mock.Of<IAppPackageContext>(c => c.IsPackaged == isPackaged));

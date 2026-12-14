@@ -2322,7 +2322,7 @@ public class MainWindowViewModelTests
         // Package G2 wiring fixup only (release-hardening-1.0.md §G2): MainWindowViewModel's constructor
         // gained an AboutViewModel parameter, same category as WP-C's own IInputDialogService fixup above
         // — no MainWindowViewModel behavior under test here changed.
-        var about = new AboutViewModel(_updateCheckServiceMock.Object, _linkLauncherMock.Object, localization ?? _localization, Mock.Of<IAppPackageContext>());
+        var about = new AboutViewModel(_updateCheckServiceMock.Object, Mock.Of<IUpdateInstaller>(), _appSettingsMock.Object, _linkLauncherMock.Object, localization ?? _localization, Mock.Of<IAppPackageContext>());
 
         return new MainWindowViewModel(
             _windowManagerMock.Object,

@@ -88,6 +88,13 @@ internal class AppSettings : IAppSettings
     }
 
     /// <inheritdoc />
+    public string UpdateChannel
+    {
+        get => Properties.Settings.Default.UpdateChannel;
+        set => Properties.Settings.Default.UpdateChannel = value;
+    }
+
+    /// <inheritdoc />
     public bool IsLayoutLocked
     {
         get => Properties.Settings.Default.IsLayoutLocked;

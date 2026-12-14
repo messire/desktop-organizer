@@ -683,6 +683,42 @@
   <data name="Settings_About_Update_ViewRelease_Button" xml:space="preserve">
     <value>View release</value>
   </data>
+  <data name="Settings_About_Update_Channel_Description" xml:space="preserve">
+    <value>Stable gets tested releases. Preview gets early builds with new features.</value>
+  </data>
+  <data name="Settings_About_Update_Channel_Header" xml:space="preserve">
+    <value>Update channel</value>
+  </data>
+  <data name="Settings_About_Update_Channel_Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Settings_About_Update_Channel_Stable" xml:space="preserve">
+    <value>Stable</value>
+  </data>
+  <data name="Settings_About_Update_Downloading_Format" xml:space="preserve">
+    <value>Downloading {0}… {1}%</value>
+  </data>
+  <data name="Settings_About_Update_InstallButton" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="Settings_About_Update_InstallFailed_Format" xml:space="preserve">
+    <value>Couldn't install the update: {0}</value>
+  </data>
+  <data name="Settings_About_Update_InstallFailed_Storage" xml:space="preserve">
+    <value>couldn't save the file</value>
+  </data>
+  <data name="Settings_About_Update_InstallFailed_Verification" xml:space="preserve">
+    <value>the downloaded file failed the integrity check</value>
+  </data>
+  <data name="Settings_About_Update_Installing" xml:space="preserve">
+    <value>Installing. DesktopOrganizer will close and start again.</value>
+  </data>
+  <data name="Settings_About_Update_RollbackAvailable_Format" xml:space="preserve">
+    <value>Stable version {0} is available. It replaces preview build {1}.</value>
+  </data>
+  <data name="Settings_About_Update_RollbackButton_Format" xml:space="preserve">
+    <value>Roll back to {0}</value>
+  </data>
   <data name="Settings_About_Links_Header" xml:space="preserve">
     <value>Links</value>
   </data>

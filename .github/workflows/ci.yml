@@ -6,7 +6,9 @@ on:
   push:
     # rc/* carries the squash commit `vX.Y.Z` of every release candidate (RC convention, ADR-038
     # amendment 2026-10-10); the matching annotated tag `vX.Y.Z` on that commit triggers the release job.
-    branches: [ master, 'rc/**' ]
+    # `preview` is the Preview update channel's branch (ADR-052): its `vX.Y.Z-preview.N` tags are
+    # published as GitHub pre-releases, which only the app's Preview channel offers.
+    branches: [ master, preview, 'rc/**' ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ master ]
@@ -69,7 +71,10 @@ jobs:
   installer:
     name: Build & publish installer
     needs: build-and-test
-    if: startsWith(github.ref, 'refs/tags/v')
+    # A manual run (workflow_dispatch) builds the installer as an artifact only - nothing is published;
+    # it exists to check the installer script compiles before a release tag is pushed.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+
     runs-on: windows-latest
     permissions:
       contents: write # to attach the built Setup.exe to the GitHub Release for this tag
@@ -84,6 +89,25 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # ADR-052: the tag is the release's identity for the update channels — `vX.Y.Z` is a Stable
+      # release, `vX.Y.Z-preview.N` a Preview pre-release. It must equal Directory.Build.props's
+      # <Version>, or the app would report one version while GitHub lists another (and the update check
+      # would keep offering the same release). Any other pre-release suffix is refused.
+      - name: Verify tag matches <Version>
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $tagVersion = $env:TAG_NAME.Substring(1)
+          $propsVersion = (Select-Xml -Path Directory.Build.props -XPath '//Version').Node.InnerText.Trim()
+          if ($tagVersion -ne $propsVersion) {
+            throw "Tag $env:TAG_NAME does not match <Version>$propsVersion</Version> in Directory.Build.props."
+          }
+          if ($tagVersion -notmatch '^\d+\.\d+\.\d+(-preview\.[1-9]\d*)?$') {
+            throw "Tag $env:TAG_NAME is neither vX.Y.Z (Stable) nor vX.Y.Z-preview.N (Preview)."
+          }
 
       - name: Setup .NET 8
         uses: actions/setup-dotnet@v4
@@ -148,12 +172,18 @@ jobs:
 
       # M5/L8 (release-hardening review): pinned to the v2.6.2 release commit rather than the floating
       # `v2` tag — a third-party action's tag can be moved to point at different, unreviewed code.
+      # ADR-052: a `-preview.N` tag becomes a GitHub pre-release that is never marked "Latest", so the
+      # Stable channel (and the repository's "latest release") never sees it. GitHub publishes a SHA-256
+      # digest for every uploaded asset; the app verifies the downloaded Setup.exe against it.
       - name: Attach Setup.exe to the GitHub Release for this tag
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: installer/Output/*.exe
           fail_on_unmatched_files: true
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ !contains(github.ref_name, '-') }}
 
   # Microsoft Store channel (docs/PLANS/store-publication-implementation.md, Package 4). Builds the
   # unsigned .msix with makeappx/makepri from the Windows SDK preinstalled on windows-latest - no Visual

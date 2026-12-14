@@ -8,16 +8,21 @@
 public static class UpdateEndpoints
 {
     /// <summary>The GitHub <c>owner/repo</c> slug this project is published under.</summary>
-    public const string Repo = "messire/DesktopOrganizer";
+    public const string Repo = "messire/desktop-organizer";
 
-    /// <summary>GitHub REST API endpoint for this repository's latest published release.</summary>
-    public const string ApiLatestReleaseUrl = "https://api.github.com/repos/messire/DesktopOrganizer/releases/latest";
+    /// <summary>
+    /// GitHub REST API endpoint listing this repository's published releases, newest first (ADR-052): the
+    /// channel-aware check needs pre-releases too, which <c>/releases/latest</c> never returns. Drafts are
+    /// not listed for an unauthenticated caller. 30 entries is GitHub's default page size and comfortably
+    /// covers the newest stable release even after a run of pre-releases.
+    /// </summary>
+    public const string ApiReleasesUrl = "https://api.github.com/repos/messire/desktop-organizer/releases?per_page=30";
 
     /// <summary>The repository's releases page — the "View release" fallback when a release's own <c>html_url</c> isn't trusted (see <see cref="TryGetTrustedReleaseUrl"/>).</summary>
-    public const string ReleasesUrl = "https://github.com/messire/DesktopOrganizer/releases";
+    public const string ReleasesUrl = "https://github.com/messire/desktop-organizer/releases";
 
-    /// <summary>Pre-filled "new issue" page of the source repository. Not used anywhere in <c>src</c>: it is no longer linked from the UI (the repository is private, see <see cref="SupportUrl"/>) and only tests reference it, to pin that <see cref="SupportUrl"/> is not this page. Kept as the future public tracker address.</summary>
-    public const string IssuesUrl = "https://github.com/messire/DesktopOrganizer/issues/new";
+    /// <summary>Pre-filled "new issue" page of the source repository. Not used anywhere in <c>src</c>: it is not linked from the UI (see <see cref="SupportUrl"/>) and only tests reference it, to pin that <see cref="SupportUrl"/> is not this page.</summary>
+    public const string IssuesUrl = "https://github.com/messire/desktop-organizer/issues/new";
 
     /// <summary>
     /// The public web page of the product — the single place every user-facing "project"/"support"/
@@ -36,11 +41,14 @@ public static class UpdateEndpoints
     public const string ProjectPageUrl = PublicSiteUrl;
 
     /// <summary>Path prefix every trusted <c>html_url</c> must have — GitHub's own API response for OUR release, never blindly trusted third-party content.</summary>
-    private const string TrustedPathPrefix = "/messire/DesktopOrganizer/";
+    private const string TrustedPathPrefix = "/messire/desktop-organizer/";
+
+    /// <summary>Path prefix every trusted installer download URL must have (<c>browser_download_url</c> of one of OUR release assets).</summary>
+    private const string TrustedDownloadPathPrefix = TrustedPathPrefix + "releases/download/";
 
     /// <summary>
     /// M4 (release-hardening review): validates <paramref name="htmlUrl"/> as an absolute
-    /// <c>https://github.com/messire/DesktopOrganizer/…</c> URL — the only <c>html_url</c> value from the
+    /// <c>https://github.com/messire/desktop-organizer/…</c> URL — the only <c>html_url</c> value from the
     /// release-check API response this checker will ever open directly, rather than falling back to the
     /// fixed <see cref="ReleasesUrl"/>. Validated via <see cref="Uri"/> (scheme, host, and path parsed and
     /// compared structurally) rather than a raw string prefix, so a value such as
@@ -60,7 +68,30 @@ public static class UpdateEndpoints
         if (!Uri.TryCreate(htmlUrl, UriKind.Absolute, out var uri)) return null;
         if (uri.Scheme != Uri.UriSchemeHttps) return null;
         if (!string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase)) return null;
-        if (!uri.AbsolutePath.StartsWith(TrustedPathPrefix, StringComparison.Ordinal)) return null;
+        if (!uri.AbsolutePath.StartsWith(TrustedPathPrefix, StringComparison.OrdinalIgnoreCase)) return null;
+
+        return uri.AbsoluteUri;
+    }
+
+    /// <summary>
+    /// ADR-052: validates <paramref name="downloadUrl"/> (a release asset's <c>browser_download_url</c>) as
+    /// an absolute <c>https://github.com/messire/desktop-organizer/releases/download/…</c> URL — the only
+    /// kind of URL the in-place updater ever downloads an installer from. GitHub then redirects to its own
+    /// asset storage host; that redirect is followed by <see cref="System.Net.Http.HttpClient"/> and the
+    /// downloaded bytes are verified against the published SHA-256 regardless of where they came from.
+    /// Same structural checks as <see cref="TryGetTrustedReleaseUrl"/>, plus no query string or fragment.
+    /// </summary>
+    /// <param name="downloadUrl">The <c>browser_download_url</c> field of a release asset, or <see langword="null"/>.</param>
+    /// <returns>The trusted URL's canonical <see cref="Uri.AbsoluteUri"/>, or <see langword="null"/>.</returns>
+    public static string? TryGetTrustedDownloadUrl(string? downloadUrl)
+    {
+        if (downloadUrl is null) return null;
+        if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out var uri)) return null;
+        if (uri.Scheme != Uri.UriSchemeHttps) return null;
+        if (!string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!uri.IsDefaultPort) return null;
+        if (uri.Query.Length > 0 || uri.Fragment.Length > 0) return null;
+        if (!uri.AbsolutePath.StartsWith(TrustedDownloadPathPrefix, StringComparison.OrdinalIgnoreCase)) return null;
 
         return uri.AbsoluteUri;
     }

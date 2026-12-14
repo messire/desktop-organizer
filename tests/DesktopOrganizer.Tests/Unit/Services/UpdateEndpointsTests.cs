@@ -14,7 +14,7 @@ public class UpdateEndpointsTests
     [Fact]
     public void TryGetTrustedReleaseUrl_OwnRepositoryReleaseUrl_ReturnsAbsoluteUri()
     {
-        const string url = "https://github.com/messire/DesktopOrganizer/releases/tag/v1.3.0";
+        const string url = "https://github.com/messire/desktop-organizer/releases/tag/v1.3.0";
 
         var result = UpdateEndpoints.TryGetTrustedReleaseUrl(url);
 
@@ -46,13 +46,13 @@ public class UpdateEndpointsTests
     [Fact]
     public void TryGetTrustedReleaseUrl_PlainHttpScheme_ReturnsNull()
     {
-        Assert.Null(UpdateEndpoints.TryGetTrustedReleaseUrl("http://github.com/messire/DesktopOrganizer/releases/tag/v1.0.0"));
+        Assert.Null(UpdateEndpoints.TryGetTrustedReleaseUrl("http://github.com/messire/desktop-organizer/releases/tag/v1.0.0"));
     }
 
     /// <summary>A malformed/quoted string that doesn't parse as an absolute URI at all is rejected.</summary>
     /// <param name="value">The malformed/quoted string under test.</param>
     [Theory]
-    [InlineData("\"https://github.com/messire/DesktopOrganizer\" & calc.exe")]
+    [InlineData("\"https://github.com/messire/desktop-organizer\" & calc.exe")]
     [InlineData("not a url at all")]
     [InlineData("")]
     public void TryGetTrustedReleaseUrl_MalformedOrQuotedString_ReturnsNull(string value)
@@ -63,9 +63,9 @@ public class UpdateEndpointsTests
     /// <summary>An https URL on a lookalike host (not exactly <c>github.com</c>) is rejected.</summary>
     /// <param name="value">The lookalike-host URL under test.</param>
     [Theory]
-    [InlineData("https://github.com.evil.example/messire/DesktopOrganizer/releases/tag/v1.0.0")]
-    [InlineData("https://evil.example/github.com/messire/DesktopOrganizer/releases/tag/v1.0.0")]
-    [InlineData("https://notgithub.com/messire/DesktopOrganizer/releases/tag/v1.0.0")]
+    [InlineData("https://github.com.evil.example/messire/desktop-organizer/releases/tag/v1.0.0")]
+    [InlineData("https://evil.example/github.com/messire/desktop-organizer/releases/tag/v1.0.0")]
+    [InlineData("https://notgithub.com/messire/desktop-organizer/releases/tag/v1.0.0")]
     public void TryGetTrustedReleaseUrl_LookalikeHost_ReturnsNull(string value)
     {
         Assert.Null(UpdateEndpoints.TryGetTrustedReleaseUrl(value));
@@ -76,6 +76,46 @@ public class UpdateEndpointsTests
     public void TryGetTrustedReleaseUrl_DifferentRepository_ReturnsNull()
     {
         Assert.Null(UpdateEndpoints.TryGetTrustedReleaseUrl("https://github.com/someone-else/SomeOtherRepo/releases/tag/v1.0.0"));
+    }
+
+    /// <summary>The repository was renamed: a release page under the OLD name is no longer this project's own (ADR-052 endpoint update).</summary>
+    [Fact]
+    public void TryGetTrustedReleaseUrl_OldRepositoryName_ReturnsNull()
+    {
+        Assert.Null(UpdateEndpoints.TryGetTrustedReleaseUrl("https://github.com/messire/DesktopOrganizer/releases/tag/v1.0.0"));
+    }
+
+    /// <summary>A release asset of this repository is a trusted installer download (ADR-052).</summary>
+    [Fact]
+    public void TryGetTrustedDownloadUrl_OwnReleaseAsset_ReturnsAbsoluteUri()
+    {
+        const string url = "https://github.com/messire/desktop-organizer/releases/download/v1.0.1/DesktopOrganizer-Setup-1.0.1.exe";
+
+        Assert.Equal(url, UpdateEndpoints.TryGetTrustedDownloadUrl(url));
+    }
+
+    /// <summary>Anything that is not a release asset of this repository is never downloaded.</summary>
+    /// <param name="value">The candidate URL.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("http://github.com/messire/desktop-organizer/releases/download/v1.0.1/DesktopOrganizer-Setup-1.0.1.exe")]
+    [InlineData("https://github.com/messire/desktop-organizer/releases/tag/v1.0.1")]
+    [InlineData("https://github.com/messire/desktop-organizer/archive/refs/tags/v1.0.1.zip")]
+    [InlineData("https://github.com/someone/else/releases/download/v1.0.1/DesktopOrganizer-Setup-1.0.1.exe")]
+    [InlineData("https://objects.githubusercontent.com/messire/desktop-organizer/releases/download/v1.0.1/x.exe")]
+    [InlineData("https://github.com:8443/messire/desktop-organizer/releases/download/v1.0.1/DesktopOrganizer-Setup-1.0.1.exe")]
+    [InlineData("https://github.com/messire/desktop-organizer/releases/download/v1.0.1/DesktopOrganizer-Setup-1.0.1.exe?x=1")]
+    [InlineData("not a url")]
+    public void TryGetTrustedDownloadUrl_Untrusted_ReturnsNull(string? value)
+    {
+        Assert.Null(UpdateEndpoints.TryGetTrustedDownloadUrl(value));
+    }
+
+    /// <summary>The releases API endpoint targets this repository's release list (not <c>/releases/latest</c>, which never returns pre-releases).</summary>
+    [Fact]
+    public void ApiReleasesUrl_ListsThisRepositorysReleases()
+    {
+        Assert.StartsWith("https://api.github.com/repos/" + UpdateEndpoints.Repo + "/releases?", UpdateEndpoints.ApiReleasesUrl, StringComparison.Ordinal);
     }
 
     /// <summary>The centralized public links are absolute https URLs.</summary>

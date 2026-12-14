@@ -25,6 +25,27 @@
             </controls:SettingsCard.ActionContent>
         </controls:SettingsCard>
 
+        <!-- Update channel (ADR-052): Stable (default) or Preview. Persisted in user.config (UpdateChannel);
+             switching from a preview build back to Stable makes the next check offer the newest stable
+             release as a rollback. Same visibility rule as the Updates card it belongs to. -->
+        <controls:SettingsCard Header="{loc:Loc Settings_About_Update_Channel_Header}"
+                                Description="{loc:Loc Settings_About_Update_Channel_Description}"
+                                Visibility="{Binding About.IsUpdateCheckAvailable, Converter={StaticResource BooleanToVisibility}}">
+            <controls:SettingsCard.ActionContent>
+                <ComboBox MinWidth="140" VerticalAlignment="Center"
+                          AutomationProperties.Name="{loc:Loc Settings_About_Update_Channel_Header}"
+                          IsEnabled="{Binding About.IsBusy, Converter={StaticResource NotBoolean}}"
+                          ItemsSource="{Binding About.ChannelOptions}"
+                          SelectedItem="{Binding About.SelectedChannelOption, Mode=TwoWay}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding DisplayName}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </controls:SettingsCard.ActionContent>
+        </controls:SettingsCard>
+
         <!-- Manual "check for updates" (release-hardening-1.0.md §G2): no automatic check at startup and
              no persisted "last checked" state — a click here is the only network call this app ever makes.
              Kept as a manual Border (not SettingsCard): the status line needs
@@ -49,8 +70,13 @@
                     <Button Content="{loc:Loc Settings_About_Update_ViewRelease_Button}" Margin="0,0,8,0"
                             Visibility="{Binding About.HasReleaseLink, Converter={StaticResource BooleanToVisibility}}"
                             Command="{Binding About.OpenReleaseCommand}"/>
+                    <!-- ADR-052: one-click install/rollback - downloads the release's Setup.exe, verifies its
+                         SHA-256 and starts it silently; the installer closes and restarts the app itself. -->
+                    <Button Content="{Binding About.InstallButtonText}" Margin="0,0,8,0"
+                            Visibility="{Binding About.CanInstall, Converter={StaticResource BooleanToVisibility}}"
+                            Command="{Binding About.InstallUpdateCommand}"/>
                     <Button Content="{loc:Loc Settings_About_Update_CheckButton}"
-                            IsEnabled="{Binding About.IsChecking, Converter={StaticResource NotBoolean}}"
+                            IsEnabled="{Binding About.IsBusy, Converter={StaticResource NotBoolean}}"
                             Command="{Binding About.CheckForUpdatesCommand}"/>
                 </StackPanel>
             </Grid>

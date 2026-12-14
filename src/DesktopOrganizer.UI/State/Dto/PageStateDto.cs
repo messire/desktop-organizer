@@ -25,6 +25,12 @@ internal sealed class PageStateDto
     public string? Name { get; set; }
 
     /// <summary>
+    /// Schema v7 additive revision 1 (docs/PLANS/system-monitor-plan.md §1.2): the page's optional system monitor.
+    /// <see langword="null"/> (key omitted by <c>WhenWritingNull</c>) means the page has no monitor.
+    /// </summary>
+    public SystemMonitorStateDto? SystemMonitor { get; set; }
+
+    /// <summary>
     /// Unknown JSON keys of this object, captured on load and written back verbatim on save (ADR-024
     /// Amendment "Additive revisions"): a field added by a newer additive schema revision survives an edit
     /// by this build. Keys are written exactly as read (no naming policy). <see langword="null"/> when there

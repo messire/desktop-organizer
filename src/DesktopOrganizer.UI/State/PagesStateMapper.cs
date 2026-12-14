@@ -55,7 +55,7 @@ internal static class PagesStateMapper
                 name = item.Id;
             }
 
-            pages.Add(new PageDescriptor(item.Id, name));
+            pages.Add(new PageDescriptor(item.Id, name, SystemMonitorStateMapper.FromDto(item.SystemMonitor)));
         }
 
         if (pages.Count == 0)
@@ -81,7 +81,7 @@ internal static class PagesStateMapper
 
         return new PagesStateDto
         {
-            Items = [.. pages.Select(p => new PageStateDto { Id = p.Id, Name = p.Name })],
+            Items = [.. pages.Select(p => new PageStateDto { Id = p.Id, Name = p.Name, SystemMonitor = SystemMonitorStateMapper.ToDto(p.SystemMonitor) })],
             CurrentPageId = currentPageId,
         };
     }

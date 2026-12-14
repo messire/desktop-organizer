@@ -12,4 +12,5 @@ namespace DesktopOrganizer.UI.Models;
 /// </summary>
 /// <param name="Id">The page's stable identifier.</param>
 /// <param name="Name">The page's stored display name, or <see langword="null"/> for an unnamed <c>"default"</c> page.</param>
-public sealed record PageDescriptor(string Id, string? Name);
+/// <param name="SystemMonitor">The page's persisted system-monitor state (schema v7 revision 1), or <see langword="null"/> when the page has none.</param>
+public sealed record PageDescriptor(string Id, string? Name, SystemMonitorState? SystemMonitor = null);

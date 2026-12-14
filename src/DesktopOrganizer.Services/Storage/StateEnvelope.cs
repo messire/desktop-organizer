@@ -45,8 +45,12 @@ internal static class StateEnvelope
     /// <see cref="CurrentSchemaVersion"/>. A document with the same major but a higher revision is opened
     /// writable (unknown fields are preserved on save); the revision written back is
     /// <c>max(revisionOnDisk, CurrentSchemaRevision)</c> — a monotonic high-water mark.
+    /// <para>
+    /// Revision 1 adds exactly one optional key, <c>pages.items[].systemMonitor</c> (system-monitor panel,
+    /// docs/PLANS/system-monitor-plan.md §1.2); a revision-0 build keeps it in <c>PageStateDto.Extras</c>.
+    /// </para>
     /// </summary>
-    public const int CurrentSchemaRevision = 0;
+    public const int CurrentSchemaRevision = 1;
 
     /// <summary>
     /// The synthetic schema version legacy <c>user.config</c> data is treated as being "at" once

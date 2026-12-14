@@ -5,13 +5,15 @@ using DesktopOrganizer.Services.Diagnostics;
 using DesktopOrganizer.Services.Storage;
 using DesktopOrganizer.Services.Updates;
 using DesktopOrganizer.UI.Commands;
+using DesktopOrganizer.UI.Models;
 using DesktopOrganizer.UI.Services;
 
 namespace DesktopOrganizer.UI.ViewModels;
 
 /// <summary>
 /// Backing ViewModel for the Settings window's About section's "Updates"/"Links" cards
-/// (release-hardening-1.0.md §G2): a manual "Check for updates" button plus three fixed external links.
+/// (release-hardening-1.0.md §G2): an update-channel picker and a manual "Check for updates" button with
+/// one-click install/rollback (ADR-052), plus three fixed external links.
 /// Owned and constructed by DI as its own singleton (unlike <see cref="GlobalDefaultsViewModel"/>/
 /// <see cref="SystemIconsSettingsViewModel"/>, which <see cref="MainWindowViewModel"/> constructs
 /// internally) and exposed as <see cref="MainWindowViewModel.About"/> — <c>AboutSection.xaml</c> binds
@@ -21,6 +23,8 @@ namespace DesktopOrganizer.UI.ViewModels;
 public class AboutViewModel : INotifyPropertyChanged
 {
     private readonly IUpdateCheckService _updateCheckService;
+    private readonly IUpdateInstaller _updateInstaller;
+    private readonly IAppSettings _appSettings;
     private readonly IExternalLinkLauncher _linkLauncher;
     private readonly ILocalizationService _localization;
     private readonly IAppLog? _appLog;
@@ -30,9 +34,32 @@ public class AboutViewModel : INotifyPropertyChanged
     private bool _hasReleaseLink;
     private string? _releaseUrl;
     private UpdateCheckResult? _lastResult;
+    private UpdateChannelOption _selectedChannelOption;
+    private bool _isInstalling;
+    private bool _canInstall;
+    private string _installButtonText = string.Empty;
+    private InstallPhase _installPhase;
+    private double _downloadFraction;
+    private UpdateDownloadFailureKind _downloadFailure;
 
     /// <inheritdoc/>
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Where the one-click install currently is; drives <see cref="StatusText"/> after a check.</summary>
+    private enum InstallPhase
+    {
+        /// <summary>No install started since the last check.</summary>
+        None,
+
+        /// <summary>The installer is being downloaded and verified.</summary>
+        Downloading,
+
+        /// <summary>The verified installer was started; the app is about to be closed by it.</summary>
+        Launched,
+
+        /// <summary>Download, verification or launch failed.</summary>
+        Failed,
+    }
 
     /// <summary>
     /// Whether a check is currently in flight — disables <see cref="CheckForUpdatesCommand"/>'s button
@@ -47,6 +74,7 @@ public class AboutViewModel : INotifyPropertyChanged
             if (_isChecking == value) return;
             _isChecking = value;
             OnPropertyChanged(nameof(IsChecking));
+            OnPropertyChanged(nameof(IsBusy));
         }
     }
 
@@ -65,6 +93,87 @@ public class AboutViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(StatusText));
         }
     }
+
+    /// <summary>
+    /// Gets the update channels offered by the picker (ADR-052): Stable first (the default), then Preview.
+    /// <see cref="UpdateChannelOption.DisplayName"/> is refreshed on a hot language switch.
+    /// </summary>
+    public IReadOnlyList<UpdateChannelOption> ChannelOptions { get; }
+
+    /// <summary>
+    /// Gets or sets the selected update channel. Setting it persists <see cref="IAppSettings.UpdateChannel"/>
+    /// immediately and clears the previous check's result (it was for the other channel); ignored while a
+    /// check or install is running.
+    /// </summary>
+    public UpdateChannelOption SelectedChannelOption
+    {
+        get => _selectedChannelOption;
+        set
+        {
+            if (value is null || ReferenceEquals(_selectedChannelOption, value) || IsChecking || IsInstalling) return;
+
+            _selectedChannelOption = value;
+            _appSettings.UpdateChannel = UpdateChannelParser.ToPersistedValue(value.Channel);
+            _appSettings.Save();
+            OnPropertyChanged(nameof(SelectedChannelOption));
+
+            _lastResult = null;
+            _installPhase = InstallPhase.None;
+            HasReleaseLink = false;
+            _releaseUrl = null;
+            StatusText = string.Empty;
+            UpdateInstallState();
+        }
+    }
+
+    /// <summary>Gets a value indicating whether a check or an install is running — the channel picker is disabled meanwhile.</summary>
+    public bool IsBusy => IsChecking || IsInstalling;
+
+    /// <summary>
+    /// Gets a value indicating whether the installer of the offered release is being downloaded, verified
+    /// or started (<see cref="InstallUpdateCommand"/>).
+    /// </summary>
+    public bool IsInstalling
+    {
+        get => _isInstalling;
+        private set
+        {
+            if (_isInstalling == value) return;
+            _isInstalling = value;
+            OnPropertyChanged(nameof(IsInstalling));
+            OnPropertyChanged(nameof(IsBusy));
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="InstallUpdateCommand"/> is offered: the last check found
+    /// an update or a rollback whose release has a verifiable installer, and nothing is running.
+    /// </summary>
+    public bool CanInstall
+    {
+        get => _canInstall;
+        private set
+        {
+            if (_canInstall == value) return;
+            _canInstall = value;
+            OnPropertyChanged(nameof(CanInstall));
+        }
+    }
+
+    /// <summary>Gets the install button's caption: "Install X" for an update, "Roll back to X" for a rollback.</summary>
+    public string InstallButtonText
+    {
+        get => _installButtonText;
+        private set
+        {
+            if (_installButtonText == value) return;
+            _installButtonText = value;
+            OnPropertyChanged(nameof(InstallButtonText));
+        }
+    }
+
+    /// <summary>Command: downloads, verifies and silently starts the offered release's installer (see <see cref="CanInstall"/>).</summary>
+    public ICommand InstallUpdateCommand { get; }
 
     /// <summary>Whether <see cref="OpenReleaseCommand"/> currently has somewhere to go — <see langword="true"/> only right after an <see cref="UpdateCheckStatus.UpdateAvailable"/> result.</summary>
     public bool HasReleaseLink
@@ -107,21 +216,36 @@ public class AboutViewModel : INotifyPropertyChanged
     /// Initializes a new instance of the <see cref="AboutViewModel"/> class.
     /// </summary>
     /// <param name="updateCheckService">Backs <see cref="CheckForUpdatesCommand"/>.</param>
+    /// <param name="updateInstaller">Backs <see cref="InstallUpdateCommand"/>.</param>
+    /// <param name="appSettings">Persists <see cref="SelectedChannelOption"/> (<see cref="IAppSettings.UpdateChannel"/>).</param>
     /// <param name="linkLauncher">Opens every external URL/folder this ViewModel's commands point at.</param>
     /// <param name="localization">Localizes <see cref="StatusText"/> and reacts to a hot language switch.</param>
     /// <param name="appLog">See <see cref="Log"/>.</param>
     public AboutViewModel(
         IUpdateCheckService updateCheckService,
+        IUpdateInstaller updateInstaller,
+        IAppSettings appSettings,
         IExternalLinkLauncher linkLauncher,
         ILocalizationService localization,
         IAppLog? appLog = null)
     {
         _updateCheckService = updateCheckService;
+        _updateInstaller = updateInstaller ?? throw new ArgumentNullException(nameof(updateInstaller));
+        _appSettings = appSettings ?? throw new ArgumentNullException(nameof(appSettings));
         _linkLauncher = linkLauncher;
         _localization = localization;
         _appLog = appLog;
 
+        ChannelOptions =
+        [
+            new UpdateChannelOption(UpdateChannel.Stable, localization),
+            new UpdateChannelOption(UpdateChannel.Preview, localization),
+        ];
+        var persistedChannel = UpdateChannelParser.ParseOrStable(_appSettings.UpdateChannel);
+        _selectedChannelOption = ChannelOptions.First(o => o.Channel == persistedChannel);
+
         CheckForUpdatesCommand = new RelayCommand(() => _ = CheckForUpdatesAsync());
+        InstallUpdateCommand = new RelayCommand(() => _ = InstallUpdateAsync(), () => CanInstall);
         OpenReleaseCommand = new RelayCommand(OpenRelease, () => HasReleaseLink);
         OpenProjectPageCommand = new RelayCommand(() => _linkLauncher.OpenUrl(UpdateEndpoints.ProjectPageUrl));
         ReportProblemCommand = new RelayCommand(() => _linkLauncher.OpenUrl(UpdateEndpoints.SupportUrl));
@@ -141,16 +265,19 @@ public class AboutViewModel : INotifyPropertyChanged
     /// </summary>
     internal async Task CheckForUpdatesAsync()
     {
-        if (IsChecking) return;
+        if (IsBusy) return;
 
         IsChecking = true;
         HasReleaseLink = false;
         _releaseUrl = null;
+        _lastResult = null;
+        _installPhase = InstallPhase.None;
+        UpdateInstallState();
         StatusText = _localization.GetString("Settings_About_Update_Checking");
 
         try
         {
-            var result = await _updateCheckService.CheckForUpdatesAsync().ConfigureAwait(true);
+            var result = await _updateCheckService.CheckForUpdatesAsync(SelectedChannelOption.Channel).ConfigureAwait(true);
             ApplyResult(result);
         }
         catch (Exception ex)
@@ -164,6 +291,63 @@ public class AboutViewModel : INotifyPropertyChanged
         finally
         {
             IsChecking = false;
+            UpdateInstallState();
+        }
+    }
+
+    /// <summary>
+    /// The one-click install run fire-and-forget by <see cref="InstallUpdateCommand"/> (ADR-052):
+    /// download + SHA-256 verification, then a silent installer start. The installer closes this app
+    /// itself and starts it again afterwards. <c>internal</c> as a test seam, like
+    /// <see cref="CheckForUpdatesAsync"/>.
+    /// </summary>
+    internal async Task InstallUpdateAsync()
+    {
+        if (!CanInstall || IsBusy || _lastResult?.Package is not { } package) return;
+
+        IsInstalling = true;
+        UpdateInstallState();
+        _installPhase = InstallPhase.Downloading;
+        _downloadFraction = 0;
+        RefreshStatusText();
+
+        try
+        {
+            var progress = new Progress<double>(fraction =>
+            {
+                _downloadFraction = fraction;
+                if (_installPhase == InstallPhase.Downloading) RefreshStatusText();
+            });
+
+            var download = await _updateInstaller.DownloadAsync(package, progress).ConfigureAwait(true);
+            if (!download.Succeeded || download.InstallerPath is null)
+            {
+                _downloadFailure = download.FailureKind;
+                _installPhase = InstallPhase.Failed;
+            }
+            else if (_updateInstaller.LaunchInstaller(download.InstallerPath))
+            {
+                _installPhase = InstallPhase.Launched;
+            }
+            else
+            {
+                _downloadFailure = UpdateDownloadFailureKind.Unexpected;
+                _installPhase = InstallPhase.Failed;
+            }
+        }
+        catch (Exception ex)
+        {
+            // IUpdateInstaller.DownloadAsync must not throw (except on the caller's own cancellation,
+            // which never happens here) — defense in depth, same as CheckForUpdatesAsync.
+            Log.Error("AboutViewModel", "InstallUpdateFailed", ex);
+            _downloadFailure = UpdateDownloadFailureKind.Unexpected;
+            _installPhase = InstallPhase.Failed;
+        }
+        finally
+        {
+            IsInstalling = false;
+            RefreshStatusText();
+            UpdateInstallState();
         }
     }
 
@@ -183,6 +367,12 @@ public class AboutViewModel : INotifyPropertyChanged
         if (_lastResult is not { } result)
             return;
 
+        if (_installPhase != InstallPhase.None)
+        {
+            StatusText = InstallStatusText(result);
+            return;
+        }
+
         switch (result.Status)
         {
             case UpdateCheckStatus.UpToDate:
@@ -195,6 +385,12 @@ public class AboutViewModel : INotifyPropertyChanged
                 _releaseUrl = result.ReleaseUrl;
                 HasReleaseLink = _releaseUrl is not null;
                 StatusText = _localization.Format("Settings_About_Update_Available_Format", result.LatestVersion);
+                break;
+
+            case UpdateCheckStatus.RollbackAvailable:
+                _releaseUrl = result.ReleaseUrl;
+                HasReleaseLink = _releaseUrl is not null;
+                StatusText = _localization.Format("Settings_About_Update_RollbackAvailable_Format", result.LatestVersion, AppVersionInfo.Display);
                 break;
 
             case UpdateCheckStatus.NoReleases:
@@ -210,6 +406,43 @@ public class AboutViewModel : INotifyPropertyChanged
                 StatusText = _localization.Format("Settings_About_Update_Failed_Format", FailureReasonText(result.FailureKind));
                 break;
         }
+    }
+
+    private string InstallStatusText(UpdateCheckResult result) => _installPhase switch
+    {
+        InstallPhase.Downloading => _localization.Format(
+            "Settings_About_Update_Downloading_Format",
+            result.LatestVersion,
+            ((int)Math.Round(_downloadFraction * 100)).ToString(_localization.CurrentCulture)),
+        InstallPhase.Launched => _localization.GetString("Settings_About_Update_Installing"),
+        _ => _localization.Format("Settings_About_Update_InstallFailed_Format", DownloadFailureReasonText(_downloadFailure)),
+    };
+
+    private string DownloadFailureReasonText(UpdateDownloadFailureKind kind) => kind switch
+    {
+        UpdateDownloadFailureKind.Network => _localization.GetString("Settings_About_Update_Failed_Network"),
+        UpdateDownloadFailureKind.Timeout => _localization.GetString("Settings_About_Update_Failed_Timeout"),
+        UpdateDownloadFailureKind.VerificationFailed => _localization.GetString("Settings_About_Update_InstallFailed_Verification"),
+        UpdateDownloadFailureKind.Storage => _localization.GetString("Settings_About_Update_InstallFailed_Storage"),
+        _ => _localization.GetString("Settings_About_Update_Failed_Unexpected"),
+    };
+
+    /// <summary>
+    /// Re-derives <see cref="CanInstall"/>/<see cref="InstallButtonText"/> from the last result and the
+    /// busy state: an offered release with a verifiable installer, nothing running, and no installer
+    /// already started.
+    /// </summary>
+    private void UpdateInstallState()
+    {
+        var result = _lastResult;
+        var offered = result is { Package: not null, Status: UpdateCheckStatus.UpdateAvailable or UpdateCheckStatus.RollbackAvailable };
+        CanInstall = offered && !IsBusy && _installPhase != InstallPhase.Launched;
+
+        InstallButtonText = result?.Status == UpdateCheckStatus.RollbackAvailable
+            ? _localization.Format("Settings_About_Update_RollbackButton_Format", result.LatestVersion)
+            : _localization.GetString("Settings_About_Update_InstallButton");
+
+        CommandManager.InvalidateRequerySuggested();
     }
 
     private string FailureReasonText(UpdateCheckFailureKind kind) => kind switch
@@ -240,7 +473,14 @@ public class AboutViewModel : INotifyPropertyChanged
         _linkLauncher.OpenFolder(LogsFolderPath);
     }
 
-    private void OnCultureChanged(object? sender, CultureChangedEventArgs e) => RefreshStatusText();
+    private void OnCultureChanged(object? sender, CultureChangedEventArgs e)
+    {
+        foreach (var option in ChannelOptions)
+            option.Refresh(_localization);
+
+        RefreshStatusText();
+        UpdateInstallState();
+    }
 
     private void OnPropertyChanged(string propertyName) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }

@@ -80,5 +80,13 @@
         <Setting Name="Language" Type="System.String" Scope="User">
             <Value Profile="(Default)"/>
         </Setting>
+        <!-- ADR-052 (update channels): one new user.config scalar, by the user's explicit permission
+             (2026-12-14) to extend the frozen persistence contour. "Stable" (default) or "Preview" - the
+             enum member NAME, parsed with UpdateChannelParser.ParseOrStable, so an unknown/garbage value
+             (or one written by a newer build) silently means Stable and never throws. Nothing in the
+             versioned JSON application-state document changed alongside it. -->
+        <Setting Name="UpdateChannel" Type="System.String" Scope="User">
+            <Value Profile="(Default)">Stable</Value>
+        </Setting>
     </Settings>
 </SettingsFile>

@@ -142,6 +142,9 @@ public static class DiConfig
         // Manual "check for updates" (release-hardening-1.0.md §G2) — owns its own HttpClient, disposed with the root ServiceProvider.
         services.AddSingleton<IUpdateCheckService, DesktopOrganizer.Services.Updates.GitHubReleaseUpdateChecker>();
 
+        // One-click in-place update/rollback (ADR-052): download + SHA-256 verification + silent installer start. Owns its own HttpClient.
+        services.AddSingleton<IUpdateInstaller, DesktopOrganizer.Services.Updates.GitHubUpdateInstaller>();
+
         // Multi-monitor: self-contained service (owns its own WM_DISPLAYCHANGE listener).
         services.AddSingleton<IMonitorService, MonitorService>();
         services.AddSingleton<IDesktopScaleProvider, DesktopScaleProvider>(); // per-monitor DPI snapshot (release-hardening F1, ADR-037)

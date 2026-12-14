@@ -9,7 +9,7 @@
 
 ## Каждый релиз
 
-1. Подними версию **один раз** — в `Directory.Build.props` (`<Version>`) в корне репозитория. `installer/DesktopOrganizer.iss` ничего не хранит сам: `MyAppVersion` читается из FILEVERSION-ресурса уже опубликованного `DesktopOrganizer.UI.exe` (`GetVersionNumbersString`), поэтому редактировать версию прямо в `.iss` не нужно и не имеет смысла — она возьмётся из свежего publish-выхода на следующем шаге.
+1. Подними версию **один раз** — в `Directory.Build.props` (`<Version>`) в корне репозитория. `installer/DesktopOrganizer.iss` ничего не хранит сам: `MyAppVersion` читается из ProductVersion-ресурса уже опубликованного `DesktopOrganizer.UI.exe` (без `+sha`), поэтому редактировать версию прямо в `.iss` не нужно и не имеет смысла — она возьмётся из свежего publish-выхода на следующем шаге. Для preview-релиза версия с суффиксом, например `1.2.0-preview.1` (см. «Каналы Stable и Preview» ниже).
 2. Запусти:
    ```powershell
    .\installer\build.ps1
@@ -18,6 +18,20 @@
 3. Готовый `DesktopOrganizer-Setup-<версия>.exe` появится в `installer\Output\`.
 
 Если нужно только опубликовать билд без сборки инсталлятора: `.\installer\build.ps1 -SkipInstaller`.
+
+## Каналы Stable и Preview ([ADR-052](../adr/ADR-052-update-channels-stable-preview.md))
+
+| | Stable | Preview |
+|---|---|---|
+| Ветка | `rc/X.Y.Z` → `master` | `preview` |
+| `<Version>` и тег | `X.Y.Z`, тег `vX.Y.Z` | `X.Y.Z-preview.N`, тег `vX.Y.Z-preview.N` |
+| GitHub Release | обычный, «Latest» | pre-release, никогда не «Latest» |
+| Кто видит в приложении | оба канала | только канал Preview |
+
+- CI собирает и публикует установщик на push тега `v*`; тег обязан совпадать с `<Version>`, иначе job падает.
+- Preview-релиз **никогда не поднимает `schemaVersion`** (допустимы только аддитивные поля через `schemaRevision`), иначе откат на Stable откроет состояние только на чтение.
+- Приложение ставит обновление само: скачивает `DesktopOrganizer-Setup-<версия>.exe` из релиза, сверяет SHA-256 с digest, который GitHub показывает у файла, и запускает его с `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-`. Поэтому в релизе должен лежать ровно этот файл с этим именем.
+- Проверить, что установщик собирается, не публикуя ничего: Actions → CI → Run workflow на нужной ветке; Setup.exe будет в артефакте `DesktopOrganizer-Setup`.
 
 ### ⚠️ Самая частая ошибка: "пересобрал — а изменений нет"
 

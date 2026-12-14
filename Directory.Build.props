@@ -11,9 +11,13 @@
              InformationalVersion (what ships in the installer name and Add/Remove Programs).
              FileVersion must be set explicitly too: the SDK defaults it from AssemblyVersion (not
              Version) once AssemblyVersion is set explicitly, so without this line it would silently
-             stay pinned at 1.0.0.0 right along with it. -->
+             stay pinned at 1.0.0.0 right along with it.
+             ADR-052 (update channels): a preview release sets <Version> to e.g. 1.2.0-preview.1. The
+             Win32 file version must stay numeric, so FileVersion takes only the X.Y.Z core (the pre-release
+             suffix and any build metadata are cut off); the full string still reaches
+             InformationalVersion (AppVersionInfo, the installer's AppVersion and Setup file name). -->
         <AssemblyVersion>1.0.0.0</AssemblyVersion>
-        <FileVersion>$(Version)</FileVersion>
+        <FileVersion>$([System.Text.RegularExpressions.Regex]::Replace('$(Version)', '[-+].*$', ''))</FileVersion>
         <TargetFramework>net8.0-windows</TargetFramework>
         <LangVersion>latest</LangVersion>
         <Nullable>enable</Nullable>

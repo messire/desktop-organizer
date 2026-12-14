@@ -250,6 +250,7 @@ public sealed class GitHubReleaseUpdateChecker : IUpdateCheckService, IDisposabl
             return Evaluate(document.RootElement, channel);
         }
     }
+
     private async Task<UpdateCheckResult> ParseSuccessResponseAsync(HttpResponseMessage response, UpdateChannel channel, CancellationToken cancellationToken)
     {
         if (response.Content.Headers.ContentLength is > MaxResponseBytes)

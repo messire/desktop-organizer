@@ -27,7 +27,6 @@ public class AboutViewModel : INotifyPropertyChanged
     private readonly IAppSettings _appSettings;
     private readonly IExternalLinkLauncher _linkLauncher;
     private readonly ILocalizationService _localization;
-    private readonly IAppPackageContext _packageContext;
     private readonly IAppLog? _appLog;
 
     private bool _isChecking;
@@ -61,14 +60,6 @@ public class AboutViewModel : INotifyPropertyChanged
         /// <summary>Download, verification or launch failed.</summary>
         Failed,
     }
-
-    /// <summary>
-    /// Whether the manual update check exists in this build: <see langword="false"/> for a package-identity
-    /// (Microsoft Store) build, where the Store itself delivers updates and the app must not make this
-    /// network call — <c>AboutSection.xaml</c> hides the whole "Updates" card on it, and
-    /// <see cref="CheckForUpdatesAsync"/> refuses to run (defense in depth).
-    /// </summary>
-    public bool IsUpdateCheckAvailable => !_packageContext.IsPackaged;
 
     /// <summary>
     /// Whether a check is currently in flight — disables <see cref="CheckForUpdatesCommand"/>'s button
@@ -211,7 +202,7 @@ public class AboutViewModel : INotifyPropertyChanged
     /// <summary>Command: opens <see cref="LogsFolderPath"/> (creating it first if it doesn't exist yet) — the About section's "Open logs folder" link.</summary>
     public ICommand OpenLogsFolderCommand { get; }
 
-    /// <summary>The per-user diagnostics log folder (<c>Logs</c> under the storage root: Inno channel <c>%LOCALAPPDATA%\DesktopOrganizer</c>, Store channel <c>%USERPROFILE%\DesktopOrganizer</c>) — same path <c>Services/Configuration/DiConfig.cs</c>'s <c>JsonLinesDiagnosticsLog</c> writes to.</summary>
+    /// <summary>The per-user diagnostics log folder (<c>Logs</c> under the storage root: <c>%LOCALAPPDATA%\DesktopOrganizer</c>) — same path <c>Services/Configuration/DiConfig.cs</c>'s <c>JsonLinesDiagnosticsLog</c> writes to.</summary>
     public string LogsFolderPath { get; } = AppStorageRoot.LogsDirectory;
 
     /// <summary>
@@ -229,7 +220,6 @@ public class AboutViewModel : INotifyPropertyChanged
     /// <param name="appSettings">Persists <see cref="SelectedChannelOption"/> (<see cref="IAppSettings.UpdateChannel"/>).</param>
     /// <param name="linkLauncher">Opens every external URL/folder this ViewModel's commands point at.</param>
     /// <param name="localization">Localizes <see cref="StatusText"/> and reacts to a hot language switch.</param>
-    /// <param name="packageContext">Decides <see cref="IsUpdateCheckAvailable"/> (no manual update check under package identity).</param>
     /// <param name="appLog">See <see cref="Log"/>.</param>
     public AboutViewModel(
         IUpdateCheckService updateCheckService,
@@ -237,7 +227,6 @@ public class AboutViewModel : INotifyPropertyChanged
         IAppSettings appSettings,
         IExternalLinkLauncher linkLauncher,
         ILocalizationService localization,
-        IAppPackageContext packageContext,
         IAppLog? appLog = null)
     {
         _updateCheckService = updateCheckService;
@@ -245,7 +234,6 @@ public class AboutViewModel : INotifyPropertyChanged
         _appSettings = appSettings ?? throw new ArgumentNullException(nameof(appSettings));
         _linkLauncher = linkLauncher;
         _localization = localization;
-        _packageContext = packageContext ?? throw new ArgumentNullException(nameof(packageContext));
         _appLog = appLog;
 
         ChannelOptions =
@@ -277,8 +265,7 @@ public class AboutViewModel : INotifyPropertyChanged
     /// </summary>
     internal async Task CheckForUpdatesAsync()
     {
-        // Package identity: the Store delivers updates — never reach the network from here.
-        if (!IsUpdateCheckAvailable || IsBusy) return;
+        if (IsBusy) return;
 
         IsChecking = true;
         HasReleaseLink = false;

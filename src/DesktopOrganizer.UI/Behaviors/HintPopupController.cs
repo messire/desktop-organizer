@@ -28,8 +28,8 @@ public sealed class HintPopupController
     internal static readonly TimeSpan CloudHintDuration = TimeSpan.FromSeconds(8);
 
     /// <summary>
-    /// How long the Move hint stays up. It names a full path and, in the Store build, adds a second sentence
-    /// (150-170 characters), so it gets as long as the cloud hint rather than the 4 s of the one-line hints.
+    /// How long the Move hint stays up. It names a full path, so it gets as long as the cloud hint rather
+    /// than the 4 s of the one-line hints.
     /// </summary>
     internal static readonly TimeSpan MoveHintDuration = TimeSpan.FromSeconds(8);
 
@@ -41,7 +41,6 @@ public sealed class HintPopupController
     private readonly DependencyObject _renameEditorSearchRoot;
     private readonly Func<FileItem?> _getEditingItem;
     private readonly string _panelItemsFolder;
-    private readonly bool _isPackagedStorage;
 
     // One-shot timer that auto-dismisses the Move-semantics hint popup; recreated per show.
     private DispatcherTimer? _moveHintTimer;
@@ -66,10 +65,6 @@ public sealed class HintPopupController
     /// The folder the Move hint names as the moved file's new home (production:
     /// <see cref="AppStorageRoot.PanelItemsDirectory"/>).
     /// </param>
-    /// <param name="isPackagedStorage">
-    /// Whether the Move hint also states that the file stays in that folder after uninstall (true only for the
-    /// package-identity / Store channel; production: <see cref="AppStorageRoot.IsPackagedLocation"/>).
-    /// </param>
     public HintPopupController(
         Dispatcher dispatcher,
         Popup moveHintPopup,
@@ -78,11 +73,9 @@ public sealed class HintPopupController
         DependencyObject renameEditorSearchRoot,
         Func<FileItem?> getEditingItem,
         TextBlock? moveHintText,
-        string panelItemsFolder,
-        bool isPackagedStorage)
+        string panelItemsFolder)
     {
         _panelItemsFolder = panelItemsFolder;
-        _isPackagedStorage = isPackagedStorage;
         _moveHintText = moveHintText;
         _dispatcher = dispatcher;
         _moveHintPopup = moveHintPopup;
@@ -105,7 +98,7 @@ public sealed class HintPopupController
     /// </summary>
     public void ShowMoveHint() => ShowTitleHintText(
         MoveHintDuration,
-        () => MoveHintText.Compose(LocalizationSource.Current, _panelItemsFolder, _isPackagedStorage));
+        () => MoveHintText.Compose(LocalizationSource.Current, _panelItemsFolder));
 
     /// <summary>
     /// Shows the same non-modal, auto-dismissing popup with the read-only-drop text ("the file stayed in

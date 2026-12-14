@@ -154,6 +154,12 @@ public static class DiConfig
         // from MonitorService's. Inert until App calls Start(); disposed with the root provider.
         services.AddSingleton<IExplorerRestartMonitor, ExplorerRestartMonitor>();
 
+        // System monitor metrics (docs/PLANS/system-monitor-plan.md §1.1): the narrow native surface of its
+        // samplers, and the lease-driven service that owns the single sampling thread. The thread is created
+        // by the first Acquire and stopped (samplers disposed on it) with the root provider.
+        services.AddSingleton<ISystemMetricsApi, SystemMetricsApi>();
+        services.AddSingleton<ISystemMetricsService, SystemMetricsService>();
+
         // Windows light/dark/high-contrast preferences and the DWM caption colour (design system 1.x,
         // phase 6.1, ADR-047 D-2). The provider owns its own hidden listener window, inert until the UI's
         // theme service calls Start() on the UI thread; disposed with the root provider. The frame theming

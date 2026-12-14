@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
+        <!-- SystemMetricsSnapshot is filled by the metrics service (internal setters). -->
+        <InternalsVisibleTo Include="DesktopOrganizer.Services"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\DesktopOrganizer.Core\DesktopOrganizer.Core.csproj"/>
     </ItemGroup>
 

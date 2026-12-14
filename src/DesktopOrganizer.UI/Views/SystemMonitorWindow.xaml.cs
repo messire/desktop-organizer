@@ -49,6 +49,8 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
     private bool _dragStarted;
     private bool _resizing;
     private Point _gestureStart;
+    private Point _dragStartScreenCursor;
+    private Point _dragStartTopLeftPx;
     private Rect _gestureOrigin;
 
     /// <summary>
@@ -407,7 +409,11 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
 
         _dragging = true;
         _dragStarted = false;
-        _gestureStart = e.GetPosition(this);
+
+        // Physical screen-pixel anchors, as PanelDragMoveBehavior does: a DIP delta read via GetPosition(this)
+        // changes scale when the window crosses onto a monitor with another DPI and would make it jump.
+        _dragStartScreenCursor = PointToScreen(e.GetPosition(this));
+        _dragStartTopLeftPx = PointToScreen(new Point(0, 0));
         _gestureOrigin = _desktopBounds;
         Surface.CaptureMouse();
         e.Handled = true;
@@ -420,10 +426,8 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
             return;
         }
 
-        // The cursor's position inside the window is stable while the window follows it, so the delta against the
-        // press point is exactly how far the window still has to move.
-        var current = e.GetPosition(this);
-        var delta = current - _gestureStart;
+        var currentScreenCursor = PointToScreen(e.GetPosition(this));
+        var delta = currentScreenCursor - _dragStartScreenCursor;
         if (!_dragStarted)
         {
             if (Math.Max(Math.Abs(delta.X), Math.Abs(delta.Y)) < DragThreshold)
@@ -434,8 +438,9 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
             _dragStarted = true;
         }
 
-        var bounds = PanelWindowCoordinates.ReadDesktopBounds(this, _desktopScale.Current);
-        var proposed = new Rect(bounds.X + delta.X, bounds.Y + delta.Y, bounds.Width, bounds.Height);
+        var topLeft = DragPositionCalculator.ResolveDesktopTopLeft(
+            _dragStartTopLeftPx, _dragStartScreenCursor, currentScreenCursor, _desktopScale.Current);
+        var proposed = new Rect(topLeft, _gestureOrigin.Size);
         _desktopBounds = SystemMonitorPlacement.ClampMove(proposed, _monitors);
         PanelWindowCoordinates.WriteDesktopPosition(this, _desktopBounds.TopLeft, _desktopScale.Current);
     }

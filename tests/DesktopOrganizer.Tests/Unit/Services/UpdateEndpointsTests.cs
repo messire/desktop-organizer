@@ -82,7 +82,7 @@ public class UpdateEndpointsTests
     [Fact]
     public void PublicLinks_AreAbsoluteHttpsUrls()
     {
-        foreach (var url in new[] { UpdateEndpoints.PublicSiteUrl, UpdateEndpoints.SupportUrl, UpdateEndpoints.PrivacyPolicyUrl })
+        foreach (var url in new[] { UpdateEndpoints.PublicSiteUrl, UpdateEndpoints.SupportUrl })
         {
             Assert.True(Uri.TryCreate(url, UriKind.Absolute, out var uri), url);
             Assert.Equal(Uri.UriSchemeHttps, uri!.Scheme);

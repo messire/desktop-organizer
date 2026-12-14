@@ -68,28 +68,6 @@ public class HintPopupControllerTests
     }
 
     /// <summary>
-    /// Store-publication B4: under package identity the Move hint also says the file stays in the folder after
-    /// uninstall; outside it (Inno - the uninstaller returns the files) it must not.
-    /// </summary>
-    [Fact]
-    public void ShowMoveHint_Packaged_AppendsRetentionSentence()
-    {
-        StaTestRunner.Run(() =>
-        {
-            var moveHintText = new TextBlock();
-            var sut = BuildSut(out _, out _, moveHintText, isPackagedStorage: true);
-
-            sut.ShowMoveHint();
-
-            Assert.Equal(
-                $"The file was moved into the panel and is kept in {TestFolder}. It stays there even if you uninstall the app.",
-                moveHintText.Text);
-
-            sut.StopTimers();
-        });
-    }
-
-    /// <summary>
     /// ADR-009 amendment 2026-10-10: the cloud-folder hint joins its message and action lines into the shared
     /// popup text (English defaults here).
     /// </summary>
@@ -112,7 +90,7 @@ public class HintPopupControllerTests
     }
 
     /// <summary>
-    /// The Move hint is 150-170 characters (full path, plus the retention sentence in the Store build), so it must
+    /// The Move hint names a full path, so it must
     /// stay up as long as the cloud hint (8 s), not the 4 s of the one-line read-only hint.
     /// </summary>
     [Fact]
@@ -120,7 +98,7 @@ public class HintPopupControllerTests
     {
         StaTestRunner.Run(() =>
         {
-            var sut = BuildSut(out _, out _, new TextBlock(), isPackagedStorage: true);
+            var sut = BuildSut(out _, out _, new TextBlock());
 
             sut.ShowReadOnlyDropHint();
             Assert.Equal(TimeSpan.FromSeconds(4), sut.TitleHintTimerInterval);
@@ -138,8 +116,7 @@ public class HintPopupControllerTests
     private static HintPopupController BuildSut(
         out TextBlock renameErrorText,
         out Popup renameErrorPopup,
-        TextBlock? moveHintText = null,
-        bool isPackagedStorage = false)
+        TextBlock? moveHintText = null)
     {
         var moveHintPopup = new Popup();
         renameErrorPopup = new Popup();
@@ -154,7 +131,6 @@ public class HintPopupControllerTests
             searchRoot,
             getEditingItem: () => null,
             moveHintText: moveHintText,
-            panelItemsFolder: TestFolder,
-            isPackagedStorage: isPackagedStorage);
+            panelItemsFolder: TestFolder);
     }
 }

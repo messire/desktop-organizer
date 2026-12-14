@@ -20,17 +20,14 @@ public static class UpdateEndpoints
     public const string IssuesUrl = "https://github.com/messire/DesktopOrganizer/issues/new";
 
     /// <summary>
-    /// The public web page of the product — the single place every user-facing "project"/"support"/
-    /// "privacy" link resolves to, so switching to the owner's real public page is a one-constant change.
+    /// The public web page of the product — the single place every user-facing "project"/"support"
+    /// link resolves to, so switching to the owner's real public page is a one-constant change.
     /// </summary>
-    /// <remarks>Owner's public site (GitHub Pages, separate public site-only repository; the source repository stays private). Changing the address is a one-constant edit here plus the Partner Center listing fields.</remarks>
+    /// <remarks>Owner's public site (GitHub Pages, separate public site-only repository; the source repository stays private). Changing the address is a one-constant edit here.</remarks>
     public const string PublicSiteUrl = "https://messire.github.io/desktop-organizer-site/";
 
     /// <summary>Where "Report a problem" leads — currently <see cref="PublicSiteUrl"/>, see there.</summary>
     public const string SupportUrl = PublicSiteUrl;
-
-    /// <summary>The privacy-policy page for the Store listing (<see cref="PublicSiteUrl"/> + <c>privacy</c>). Not used by any code yet (no in-app link points at it); it is the single place the address is recorded.</summary>
-    public const string PrivacyPolicyUrl = PublicSiteUrl + "privacy";
 
     /// <summary>The About section's "Project page" link — <see cref="PublicSiteUrl"/>.</summary>
     public const string ProjectPageUrl = PublicSiteUrl;

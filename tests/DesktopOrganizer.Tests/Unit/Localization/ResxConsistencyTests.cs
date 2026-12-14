@@ -159,8 +159,8 @@ public class ResxConsistencyTests
     }
 
     /// <summary>
-    /// Store-publication B5: user-facing text must not leak developer jargon - the <c>--diag</c> command-line
-    /// switch (unavailable to a Store user) or the internal "Move-semantics" term - in either language.
+    /// User-facing text must not leak developer jargon - the <c>--diag</c> command-line
+    /// switch or the internal "Move-semantics" term - in either language.
     /// </summary>
     [Fact]
     public void AllValues_ContainNoCliSwitchOrInternalJargon()
@@ -179,7 +179,7 @@ public class ResxConsistencyTests
     }
 
     /// <summary>
-    /// Store-publication B4: the Move hint's folder placeholder must exist in both languages (the pairwise
+    /// The Move hint's folder placeholder must exist in both languages (the pairwise
     /// placeholder check above covers parity; this pins that the format actually takes the folder).
     /// </summary>
     [Fact]

@@ -304,8 +304,7 @@ public partial class ChildWindow : Window
             FileListHost,
             () => _viewModel.EditingItem,
             MoveHintText,
-            AppStorageRoot.PanelItemsDirectory,
-            AppStorageRoot.IsPackagedLocation);
+            AppStorageRoot.PanelItemsDirectory);
 
         // Persist whenever the user changes the file list from the panel (e.g. removes an item).
         _viewModel.FilesChanged += (_, _) => _windowManager.SaveWindowsState();

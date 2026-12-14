@@ -52,16 +52,14 @@ public class AppStorageRootTests
 
     /// <summary>
     /// Verifies that <see cref="AppStorageRoot.Default"/> is exactly what <see cref="AppStorageRoot.Resolve"/>
-    /// yields for this process. The test host has no package identity, so this is the Inno-channel
-    /// location: <see cref="AppStorageRoot.FolderName"/> under <c>%LOCALAPPDATA%</c> (behaviour unchanged).
+    /// yields for this process: <see cref="AppStorageRoot.FolderName"/> under <c>%LOCALAPPDATA%</c>.
     /// </summary>
     [Fact]
     public void Default_EqualsResolveForThisProcess()
     {
-        var expected = AppStorageRoot.Resolve(NativeApi.HasPackageIdentity, AppStorageRoot.IsDebugBuild, Environment.GetFolderPath);
+        var expected = AppStorageRoot.Resolve(AppStorageRoot.IsDebugBuild, Environment.GetFolderPath);
 
         Assert.Equal(expected, AppStorageRoot.Default);
-        Assert.False(AppStorageRoot.IsPackagedLocation);
         Assert.Equal(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppStorageRoot.FolderName),
             AppStorageRoot.Default);
@@ -79,89 +77,16 @@ public class AppStorageRootTests
     }
 
     /// <summary>
-    /// Pins the four-way resolver table (identity × build configuration): the Inno channel stays under
-    /// <c>%LOCALAPPDATA%</c>, a process with package identity moves the whole root under <c>%USERPROFILE%</c>.
+    /// Pins the resolver table (build configuration): the root always lives under <c>%LOCALAPPDATA%</c>.
     /// </summary>
-    /// <param name="isPackaged">Whether the process has package identity.</param>
     /// <param name="isDebug">Whether this is a Debug build.</param>
     /// <param name="expected">The expected root.</param>
     [Theory]
-    [InlineData(false, false, @"L:\DesktopOrganizer")]
-    [InlineData(false, true, @"L:\DesktopOrganizer.Dev")]
-    [InlineData(true, false, @"U:\DesktopOrganizer")]
-    [InlineData(true, true, @"U:\DesktopOrganizer.Dev")]
-    public void Resolve_FourVariants_MatchTheTable(bool isPackaged, bool isDebug, string expected)
+    [InlineData(false, @"L:\DesktopOrganizer")]
+    [InlineData(true, @"L:\DesktopOrganizer.Dev")]
+    public void Resolve_BuildConfigurations_MatchTheTable(bool isDebug, string expected)
     {
-        Assert.Equal(expected, AppStorageRoot.Resolve(isPackaged, isDebug, FakeFolders));
-    }
-
-    /// <summary>
-    /// Verifies the documented degradation: with package identity but no resolvable user profile the root
-    /// falls back to <c>%LOCALAPPDATA%</c> instead of a root with an empty prefix.
-    /// </summary>
-    /// <param name="emptyProfile">The empty value <c>UserProfile</c> resolves to.</param>
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void Resolve_PackagedWithEmptyUserProfile_FallsBackToLocalAppData(string emptyProfile)
-    {
-        string Folders(Environment.SpecialFolder folder)
-            => folder == Environment.SpecialFolder.UserProfile ? emptyProfile : FakeFolders(folder);
-
-        Assert.Equal(@"L:\DesktopOrganizer", AppStorageRoot.Resolve(isPackaged: true, isDebug: false, Folders));
-        Assert.Equal(@"L:\DesktopOrganizer.Dev", AppStorageRoot.Resolve(isPackaged: true, isDebug: true, Folders));
-    }
-
-    /// <summary>
-    /// Pins the "does the root really survive an uninstall" flag over the identity × profile matrix: only a
-    /// packaged process with a resolvable profile reports <see langword="true"/>; the fallback to
-    /// <c>%LOCALAPPDATA%</c> (packaged, empty profile) is virtualised into the package and must report
-    /// <see langword="false"/>, so the first-run README never promises persistence it cannot keep.
-    /// </summary>
-    /// <param name="isPackaged">Whether the process has package identity.</param>
-    /// <param name="profile">The value <c>UserProfile</c> resolves to.</param>
-    /// <param name="expectedRoot">The expected root.</param>
-    /// <param name="expectedUnderUserProfile">Whether the root is expected to live under the user profile.</param>
-    [Theory]
-    [InlineData(false, @"U:\", @"L:\DesktopOrganizer", false)]
-    [InlineData(false, "", @"L:\DesktopOrganizer", false)]
-    [InlineData(true, @"U:\", @"U:\DesktopOrganizer", true)]
-    [InlineData(true, "", @"L:\DesktopOrganizer", false)]
-    [InlineData(true, "   ", @"L:\DesktopOrganizer", false)]
-    public void ResolveLocation_ReportsWhetherTheRootIsUnderTheUserProfile(
-        bool isPackaged, string profile, string expectedRoot, bool expectedUnderUserProfile)
-    {
-        string Folders(Environment.SpecialFolder folder)
-            => folder == Environment.SpecialFolder.UserProfile ? profile : FakeFolders(folder);
-
-        var (root, underUserProfile) = AppStorageRoot.ResolveLocation(isPackaged, isDebug: false, Folders);
-
-        Assert.Equal(expectedRoot, root);
-        Assert.Equal(expectedUnderUserProfile, underUserProfile);
-        Assert.Equal(root, AppStorageRoot.Resolve(isPackaged, isDebug: false, Folders));
-    }
-
-    /// <summary>
-    /// Verifies that a null lookup is rejected by <see cref="AppStorageRoot.ResolveLocation"/> too.
-    /// </summary>
-    [Fact]
-    public void ResolveLocation_NullLookup_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => AppStorageRoot.ResolveLocation(true, false, null!));
-    }
-
-    /// <summary>
-    /// Verifies that an unpackaged process never looks at <c>UserProfile</c> (so an empty one cannot matter).
-    /// </summary>
-    [Fact]
-    public void Resolve_Unpackaged_DoesNotConsultUserProfile()
-    {
-        string Folders(Environment.SpecialFolder folder)
-            => folder == Environment.SpecialFolder.UserProfile
-                ? throw new InvalidOperationException("UserProfile must not be read for the Inno channel.")
-                : FakeFolders(folder);
-
-        Assert.Equal(@"L:\DesktopOrganizer", AppStorageRoot.Resolve(isPackaged: false, isDebug: false, Folders));
+        Assert.Equal(expected, AppStorageRoot.Resolve(isDebug, FakeFolders));
     }
 
     /// <summary>
@@ -170,7 +95,7 @@ public class AppStorageRootTests
     [Fact]
     public void Resolve_NullLookup_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => AppStorageRoot.Resolve(false, false, null!));
+        Assert.Throws<ArgumentNullException>(() => AppStorageRoot.Resolve(false, null!));
     }
 
     /// <summary>
@@ -239,21 +164,9 @@ public class AppStorageRootTests
 #endif
     }
 
-    /// <summary>
-    /// Verifies that <see cref="AutostartService.StartupTaskId"/> is the manifest <c>startupTask</c> id the
-    /// MSIX packaging reads: a fixed, dot-free value distinct from the HKCU Run value names.
-    /// </summary>
-    [Fact]
-    public void AutostartStartupTaskId_IsTheManifestContractValue()
-    {
-        Assert.Equal("DesktopOrganizerStartup", AutostartService.StartupTaskId);
-        Assert.DoesNotContain('.', AutostartService.StartupTaskId);
-    }
-
     private static string FakeFolders(Environment.SpecialFolder folder) => folder switch
     {
         Environment.SpecialFolder.LocalApplicationData => @"L:\",
-        Environment.SpecialFolder.UserProfile => @"U:\",
         _ => throw new InvalidOperationException($"Unexpected folder {folder}."),
     };
 }

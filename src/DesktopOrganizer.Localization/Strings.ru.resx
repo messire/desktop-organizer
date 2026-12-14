@@ -515,9 +515,6 @@
   <data name="Hint_Move_Message_Format" xml:space="preserve">
     <value>Файл перемещён в панель и хранится в папке {0}.</value>
   </data>
-  <data name="Hint_Move_PackagedRetention" xml:space="preserve">
-    <value>Файл останется там и после удаления приложения.</value>
-  </data>
   <data name="Hint_Rename_Failed" xml:space="preserve">
     <value>Не удалось переименовать файл.</value>
   </data>
@@ -734,12 +731,6 @@
   </data>
   <data name="Settings_General_Autostart_Header" xml:space="preserve">
     <value>Запускать при старте Windows</value>
-  </data>
-  <data name="Settings_General_Autostart_Managed_Description" xml:space="preserve">
-    <value>Автозапуск приложений из Microsoft Store настраивается в Windows. Чтобы DesktopOrganizer запускался при входе, включите его в разделе «Параметры Windows» → «Приложения» → «Автозагрузка».</value>
-  </data>
-  <data name="Settings_General_Autostart_OpenSystemSettings_Button" xml:space="preserve">
-    <value>Открыть автозагрузку Windows</value>
   </data>
   <data name="Settings_General_DesktopIcons_Description" xml:space="preserve">
     <value>Показывает или скрывает значки рабочего стола Windows. При закрытии приложения они возвращаются.</value>
@@ -1163,12 +1154,12 @@
   <data name="Settings_Backup_Orphans_More_A11y_Format" xml:space="preserve">
     <value>Дополнительные действия для «{0}»</value>
   </data>
-  <!-- ==== BEGIN Store channel / first run (FirstRun_) ==== -->
+  <!-- ==== BEGIN First run (FirstRun_) ==== -->
   <data name="FirstRun_TrayBalloon_Message" xml:space="preserve">
     <value>Перетащите файлы с рабочего стола на панель. Значок в области уведомлений (возможно, под «^»): щёлкните правой кнопкой — Параметры или Выход.</value>
   </data>
   <data name="FirstRun_TrayBalloon_Title" xml:space="preserve">
     <value>DesktopOrganizer готов к работе</value>
   </data>
-  <!-- ==== END Store channel / first run ==== -->
+  <!-- ==== END First run ==== -->
 </root>

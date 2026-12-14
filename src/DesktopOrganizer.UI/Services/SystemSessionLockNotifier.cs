@@ -7,11 +7,14 @@ namespace DesktopOrganizer.UI.Services;
 /// <see cref="ISessionLockNotifier"/> over <see cref="SystemEvents.SessionSwitch"/>. That event is static and is
 /// raised on a system thread: the notifier subscribes to it only while at least one handler is attached (a static
 /// event keeps its subscriber alive for the whole process) and marshals every notification onto the UI dispatcher.
+/// Lock and disconnect are tracked separately (<see cref="SessionAvailability"/>); <see cref="LockChanged"/> reports
+/// "locked or disconnected" and is raised only when that combined value changes.
 /// </summary>
 internal sealed class SystemSessionLockNotifier : ISessionLockNotifier
 {
     private readonly Dispatcher _dispatcher;
     private readonly object _gate = new();
+    private readonly SessionAvailability _availability = new();
     private Action<bool>? _handlers;
     private bool _subscribed;
 
@@ -55,18 +58,17 @@ internal sealed class SystemSessionLockNotifier : ISessionLockNotifier
         }
     }
 
-    private static bool? Map(SessionSwitchReason reason) => reason switch
-    {
-        SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect => true,
-        SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect => false,
-        _ => null,
-    };
-
     private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
     {
-        if (Map(e.Reason) is not { } locked)
+        bool locked;
+        lock (_gate)
         {
-            return;
+            if (!_availability.Apply(e.Reason))
+            {
+                return;
+            }
+
+            locked = _availability.IsUnavailable;
         }
 
         UiDispatch.TryBeginInvoke(_dispatcher, () =>

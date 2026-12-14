@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 
@@ -21,6 +21,8 @@ internal sealed class WanIpProvider : IWanIpSource
     public const string Endpoint = "https://api.ipify.org";
 
     private const int MaxResponseLength = 64;
+
+    private const int MaxResponseBufferBytes = 1024;
 
     private static readonly HttpClient Client = CreateClient();
 
@@ -130,14 +132,18 @@ internal sealed class WanIpProvider : IWanIpSource
 
     private static HttpClient CreateClient()
     {
-        var client = new HttpClient { Timeout = RequestTimeout };
+        // The answer is one short address line: cap what may be buffered so a misbehaving endpoint (no or a false
+        // Content-Length) cannot make the client read an arbitrarily large body.
+        var client = new HttpClient { Timeout = RequestTimeout, MaxResponseContentBufferSize = MaxResponseBufferBytes };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("DesktopOrganizer");
         return client;
     }
 
     private static async Task<string?> FetchAsync(CancellationToken cancellationToken)
     {
-        using var response = await Client.GetAsync(Endpoint, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        // ResponseContentRead (the default): the client buffers the body itself, which is where
+        // MaxResponseContentBufferSize is enforced (an oversized body fails the request instead of being read).
+        using var response = await Client.GetAsync(Endpoint, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaxResponseLength)
         {
             return null;

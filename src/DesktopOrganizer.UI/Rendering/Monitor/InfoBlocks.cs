@@ -54,10 +54,10 @@ internal sealed class IpBlock(SystemMonitorSlot slot, bool showWan) : SystemMoni
     {
         DrawChrome(dc, context);
         var origin = Slot.TextOrigin;
-        InfoLines.Draw(dc, context, origin, context.Labels.Lan, _lan);
+        InfoLines.Draw(dc, context, origin, Slot.TextRight, context.Labels.Lan, _lan);
         if (_wan is not null)
         {
-            InfoLines.Draw(dc, context, new Point(origin.X, origin.Y + SystemMonitorLayout.LineHeight), context.Labels.Wan, _wan);
+            InfoLines.Draw(dc, context, new Point(origin.X, origin.Y + SystemMonitorLayout.LineHeight), Slot.TextRight, context.Labels.Wan, _wan);
         }
     }
 }
@@ -65,35 +65,47 @@ internal sealed class IpBlock(SystemMonitorSlot slot, bool showWan) : SystemMoni
 /// <summary>The ping round trip and the connection status derived from it.</summary>
 internal sealed class PingBlock(SystemMonitorSlot slot) : SystemMonitorBlock(slot)
 {
-    private string? _ping;
-    private string? _status;
+    private SystemMetricsPingStatus _kind;
+    private bool _hasKind;
+    private long _roundTripMs = -1;
+    private SystemMonitorDrawContext? _formattedFor;
+    private string _ping = string.Empty;
+    private string _status = string.Empty;
 
     /// <inheritdoc />
     protected override bool Observe(SystemMetricsSnapshot snapshot, DateTime now, bool snapshotChanged, SystemMonitorDrawContext context)
     {
-        var labels = context.Labels;
-        string ping;
-        string status;
-        if (snapshot.HasPing && snapshot.PingStatus == SystemMetricsPingStatus.Reply)
+        // Compare the raw values first: the strings are formatted only when something actually changed.
+        var hasKind = snapshot.HasPing;
+        var kind = hasKind ? snapshot.PingStatus : default;
+        var rtt = hasKind && kind == SystemMetricsPingStatus.Reply ? (long)snapshot.PingRoundTripMs : -1;
+        if (hasKind == _hasKind && kind == _kind && rtt == _roundTripMs && ReferenceEquals(context, _formattedFor))
         {
-            ping = snapshot.PingRoundTripMs.ToString(context.Culture) + labels.Milliseconds;
-            status = labels.Connected;
+            return false;
         }
-        else if (snapshot.HasPing && snapshot.PingStatus == SystemMetricsPingStatus.NoReply)
+
+        _formattedFor = context;
+        _hasKind = hasKind;
+        _kind = kind;
+        _roundTripMs = rtt;
+        var labels = context.Labels;
+        if (hasKind && kind == SystemMetricsPingStatus.Reply)
         {
-            ping = labels.NotAvailable;
-            status = labels.NoReply;
+            _ping = snapshot.PingRoundTripMs.ToString(context.Culture) + labels.Milliseconds;
+            _status = labels.Connected;
+        }
+        else if (hasKind && kind == SystemMetricsPingStatus.NoReply)
+        {
+            _ping = labels.NotAvailable;
+            _status = labels.NoReply;
         }
         else
         {
-            ping = labels.NotAvailable;
-            status = labels.NotAvailable;
+            _ping = labels.NotAvailable;
+            _status = labels.NotAvailable;
         }
 
-        var changed = !string.Equals(ping, _ping, StringComparison.Ordinal) || !string.Equals(status, _status, StringComparison.Ordinal);
-        _ping = ping;
-        _status = status;
-        return changed;
+        return true;
     }
 
     /// <inheritdoc />
@@ -101,8 +113,8 @@ internal sealed class PingBlock(SystemMonitorSlot slot) : SystemMonitorBlock(slo
     {
         DrawChrome(dc, context);
         var origin = Slot.TextOrigin;
-        InfoLines.Draw(dc, context, origin, context.Labels.Ping, _ping);
-        InfoLines.Draw(dc, context, new Point(origin.X, origin.Y + SystemMonitorLayout.LineHeight), context.Labels.Status, _status);
+        InfoLines.Draw(dc, context, origin, Slot.TextRight, context.Labels.Ping, _ping);
+        InfoLines.Draw(dc, context, new Point(origin.X, origin.Y + SystemMonitorLayout.LineHeight), Slot.TextRight, context.Labels.Status, _status);
     }
 }
 
@@ -113,12 +125,13 @@ internal static class InfoLines
     /// <param name="dc">The drawing context.</param>
     /// <param name="context">Drawing resources.</param>
     /// <param name="origin">Top-left of the line.</param>
+    /// <param name="right">Right edge the value may reach (the card's edge minus its padding).</param>
     /// <param name="label">The label (a colon is appended).</param>
     /// <param name="value">The value.</param>
-    public static void Draw(DrawingContext dc, SystemMonitorDrawContext context, Point origin, string label, string? value)
+    public static void Draw(DrawingContext dc, SystemMonitorDrawContext context, Point origin, double right, string label, string? value)
     {
         var labelText = context.Label(label + ":", 12, context.Palette.Accent);
         dc.DrawText(labelText, origin);
-        dc.DrawText(context.Text(value ?? string.Empty, 12, context.Palette.Primary, maxWidth: 190 - labelText.Width), new Point(origin.X + labelText.Width + 6, origin.Y));
+        dc.DrawText(context.Text(value ?? string.Empty, 12, context.Palette.Primary, maxWidth: right - origin.X - labelText.Width - 6), new Point(origin.X + labelText.Width + 6, origin.Y));
     }
 }

@@ -5,8 +5,9 @@ namespace DesktopOrganizer.UI.Rendering.Monitor;
 
 /// <summary>
 /// Mirrored upload (above) / download (below) graph of the last <see cref="HistoryLength"/> seconds, with the current
-/// rates on the centre line. The history is a ring buffer advanced once per new snapshot; a flat (all-zero) history
-/// that stays flat does not redraw.
+/// rates on the centre line. The history is a ring buffer advanced once per network sample
+/// (<see cref="SystemMetricsSnapshot.NetSequence"/> changed) — not per snapshot, since other sections publish too and
+/// would otherwise compress the time axis; a flat (all-zero) history that stays flat does not redraw.
 /// </summary>
 internal sealed class NetBlock(SystemMonitorSlot slot) : SystemMonitorBlock(slot)
 {
@@ -24,6 +25,9 @@ internal sealed class NetBlock(SystemMonitorSlot slot) : SystemMonitorBlock(slot
     private long _downStep;
     private long _upStep;
 
+    // NetSequence of the last point pushed; -1 so the very first snapshot always seeds the history.
+    private long _sequence = -1;
+
     /// <inheritdoc />
     protected override bool Observe(SystemMetricsSnapshot snapshot, DateTime now, bool snapshotChanged, SystemMonitorDrawContext context)
     {
@@ -32,10 +36,28 @@ internal sealed class NetBlock(SystemMonitorSlot slot) : SystemMonitorBlock(slot
             return false;
         }
 
+        var sequence = snapshot.NetSequence;
+        var hasNet = snapshot.HasNet;
+        if (sequence == _sequence && hasNet == _has)
+        {
+            // Another section published: no new network sample, nothing to add or redraw here.
+            return false;
+        }
+
         var wasFlat = IsFlat();
         var hadValue = _has;
-        _has = snapshot.HasNet;
-        Push(_has ? snapshot.NetDownBytesPerSecond : 0, _has ? snapshot.NetUpBytesPerSecond : 0);
+        _has = hasNet;
+        if (sequence != _sequence)
+        {
+            _sequence = sequence;
+            Push(_has ? snapshot.NetDownBytesPerSecond : 0, _has ? snapshot.NetUpBytesPerSecond : 0);
+        }
+
+        if (_count == 0)
+        {
+            return hadValue != _has;
+        }
+
         var downStep = (long)(_down[(_head + _count - 1) % HistoryLength] / RateStep);
         var upStep = (long)(_up[(_head + _count - 1) % HistoryLength] / RateStep);
         var textChanged = downStep != _downStep || upStep != _upStep;

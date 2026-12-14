@@ -7,6 +7,7 @@ public sealed class SystemMonitorBlockOption : INotifyPropertyChanged
 {
     private readonly Action<SystemMonitorBlockOption, bool> _onToggled;
     private bool _isEnabled;
+    private bool _canToggle = true;
     private string _label;
 
     /// <summary>
@@ -50,12 +51,26 @@ public sealed class SystemMonitorBlockOption : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Gets a value indicating whether the user may switch the block off (false for the only block left).</summary>
+    public bool CanToggle => _canToggle;
+
     /// <summary>Replaces the label without applying anything (language switch).</summary>
     /// <param name="label">The new label.</param>
     internal void SetLabel(string label)
     {
         _label = label;
         Raise(nameof(Label));
+    }
+
+    /// <summary>Sets <see cref="CanToggle"/>.</summary>
+    /// <param name="value">The new value.</param>
+    internal void SetCanToggle(bool value)
+    {
+        if (_canToggle != value)
+        {
+            _canToggle = value;
+            Raise(nameof(CanToggle));
+        }
     }
 
     /// <summary>Sets <see cref="IsEnabled"/> without reporting it (state re-sync from the manager).</summary>

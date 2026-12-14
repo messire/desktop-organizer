@@ -203,6 +203,84 @@ public class SystemMonitorSurfaceTests
         });
     }
 
+    /// <summary>The next tick always lands just after the next whole second, so a displayed second is never skipped.</summary>
+    /// <param name="millisecond">Millisecond of the second the tick happens at.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(500)]
+    [InlineData(979)]
+    [InlineData(999)]
+    public void NextTickInterval_LandsJustAfterNextSecond(int millisecond)
+    {
+        var now = T0.AddMilliseconds(millisecond);
+
+        var next = now + SystemMonitorSurface.NextTickInterval(now);
+
+        Assert.Equal(T0.AddSeconds(1), new DateTime(next.Ticks - (next.Ticks % TimeSpan.TicksPerSecond)));
+        Assert.True(next - T0.AddSeconds(1) is { TotalMilliseconds: >= 10 and <= 30 });
+    }
+
+    /// <summary>Every consecutive second drawn once: ticking at the aligned times redraws the clock each time.</summary>
+    [Fact]
+    public void Refresh_AlignedTicks_RedrawClockEverySecond()
+    {
+        StaTestRunner.Run(() =>
+        {
+            var surface = CreateSurface();
+            var snapshot = Snapshot();
+            var now = T0.AddMilliseconds(730);
+            surface.Refresh(snapshot, now, true);
+
+            for (var i = 0; i < 5; i++)
+            {
+                now += SystemMonitorSurface.NextTickInterval(now);
+                surface.Refresh(snapshot, now, false);
+            }
+
+            Assert.Equal(6, surface.GetRedrawCount(SystemMonitorBlockNames.Clock));
+        });
+    }
+
+    /// <summary>The ping block redraws when its text changes but not for an identical reply.</summary>
+    [Fact]
+    public void Refresh_SamePing_DoesNotRedrawPing()
+    {
+        StaTestRunner.Run(() =>
+        {
+            var surface = CreateSurface();
+            surface.Refresh(Snapshot(pingMs: 23), T0, true);
+            surface.Refresh(Snapshot(pingMs: 23), T0, true);
+
+            Assert.Equal(1, surface.GetRedrawCount(SystemMonitorBlockNames.Ping));
+        });
+    }
+
+    /// <summary>The load colour follows the reference skin: green below 50 %, yellow below 80 %, red above.</summary>
+    [Fact]
+    public void LoadBrush_GreenYellowRed()
+    {
+        var palette = SystemMonitorPalette.Create(_ => null, highContrast: false);
+
+        Assert.Same(palette.Success, palette.LoadBrush(0.10));
+        Assert.Same(palette.Success, palette.LoadBrush(0.49));
+        Assert.Same(palette.Caution, palette.LoadBrush(0.50));
+        Assert.Same(palette.Caution, palette.LoadBrush(0.79));
+        Assert.Same(palette.Critical, palette.LoadBrush(0.80));
+    }
+
+    /// <summary>In high contrast the card and the bar track are opaque.</summary>
+    [Fact]
+    public void Palette_HighContrast_UsesOpaqueFills()
+    {
+        var normal = SystemMonitorPalette.Create(_ => null, highContrast: false);
+        var contrast = SystemMonitorPalette.Create(_ => null, highContrast: true);
+
+        Assert.True(normal.Card.Opacity < 1);
+        Assert.Equal(1, contrast.Card.Opacity);
+        Assert.Equal(1, contrast.BarTrack.Opacity);
+    }
+
     private static SystemMonitorSurface CreateSurface(IEnumerable<string>? blocks = null)
     {
         var surface = new SystemMonitorSurface { ResourceLookup = _ => null };

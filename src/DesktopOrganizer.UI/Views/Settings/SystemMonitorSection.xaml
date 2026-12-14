@@ -14,7 +14,7 @@
 
         <!-- Add / remove on the active page -->
         <controls:SettingsCard Header="{loc:Loc Settings_SystemMonitor_OnPage_Header}"
-                                Description="{loc:Loc Settings_SystemMonitor_OnPage_Description}">
+                                Description="{Binding SystemMonitor.OnPageDescription}">
             <controls:SettingsCard.ActionContent>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="{loc:Loc Settings_SystemMonitor_Add_Button}"
@@ -48,6 +48,7 @@
                         <DataTemplate>
                             <CheckBox Content="{Binding Label}"
                                       IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                      IsEnabled="{Binding CanToggle}"
                                       Margin="0,2"/>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -61,6 +62,8 @@
                                 Description="{loc:Loc Settings_SystemMonitor_PingHost_Description}">
             <controls:SettingsCard.ActionContent>
                 <TextBox Width="160" VerticalAlignment="Center" MaxLength="253"
+                         IsEnabled="{Binding SystemMonitor.IsPingEnabled}"
+                         PreviewKeyDown="PingHost_PreviewKeyDown"
                          AutomationProperties.Name="{loc:Loc Settings_SystemMonitor_PingHost_Header}"
                          Text="{Binding SystemMonitor.PingHost, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
             </controls:SettingsCard.ActionContent>
@@ -72,6 +75,7 @@
                                 Description="{loc:Loc Settings_SystemMonitor_WanIp_Description}">
             <controls:SettingsCard.ActionContent>
                 <CheckBox VerticalAlignment="Center"
+                          IsEnabled="{Binding SystemMonitor.IsIpEnabled}"
                           Style="{StaticResource Theme.ToggleSwitch}"
                           AutomationProperties.Name="{loc:Loc Settings_SystemMonitor_WanIp_Header}"
                           IsChecked="{Binding SystemMonitor.WanIp, Mode=TwoWay}"/>

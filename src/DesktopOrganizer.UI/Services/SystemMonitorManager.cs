@@ -17,8 +17,9 @@ namespace DesktopOrganizer.UI.Services;
 /// <see cref="IApplicationStateService.RequestSave"/> (add/remove/settings use <see cref="IApplicationStateService.SaveNow"/>,
 /// like every other structural page change).</item>
 /// </list>
-/// While the session is locked (or the console / remote session is disconnected, see <see cref="ISessionLockNotifier"/>)
-/// every window is suspended and every lease released, whatever the page; on unlock the active page's monitor is
+/// While nobody can see the desktop — the session is locked or the console / remote session is disconnected (see
+/// <see cref="ISessionLockNotifier"/>), or the display is off (see <see cref="IDisplayPowerMonitor"/>) — every window is
+/// suspended and every lease released, whatever the page; once all of those are over the active page's monitor is
 /// presented and leased again.
 /// </summary>
 internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
@@ -28,8 +29,10 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
     private readonly ISystemMetricsService _metrics;
     private readonly Func<ISystemMonitorView> _viewFactory;
     private readonly ISessionLockNotifier? _sessionLock;
+    private readonly IDisplayPowerMonitor? _displayPower;
     private readonly Dictionary<string, Entry> _entries = [];
     private bool _locked;
+    private bool _displayOff;
     private bool _started;
     private bool _disposed;
 
@@ -40,15 +43,18 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
     /// <param name="applicationState">Persistence requests.</param>
     /// <param name="metrics">The shared metrics source whose leases this class holds.</param>
     /// <param name="viewFactory">Creates a NEW monitor window per call.</param>
-    /// <param name="sessionLock">Session lock / disconnect source; <see langword="null"/> disables the pause.</param>
+    /// <param name="sessionLock">Session lock / disconnect source; <see langword="null"/> disables that pause.</param>
+    /// <param name="displayPower">Display on/off source; <see langword="null"/> disables that pause.</param>
     public SystemMonitorManager(
         IPageManager pages,
         IApplicationStateService applicationState,
         ISystemMetricsService metrics,
         Func<ISystemMonitorView> viewFactory,
-        ISessionLockNotifier? sessionLock = null)
+        ISessionLockNotifier? sessionLock = null,
+        IDisplayPowerMonitor? displayPower = null)
     {
         _sessionLock = sessionLock;
+        _displayPower = displayPower;
         _pages = pages;
         _applicationState = applicationState;
         _metrics = metrics;
@@ -75,6 +81,12 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
         if (_sessionLock is not null)
         {
             _sessionLock.LockChanged += OnLockChanged;
+        }
+
+        if (_displayPower is not null)
+        {
+            _displayPower.DisplayOffChanged += OnDisplayOffChanged;
+            _displayOff = _displayPower.IsDisplayOff;
         }
 
         Reconcile();
@@ -122,15 +134,26 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
     /// <inheritdoc />
     public void ReassertAfterShellRestart()
     {
-        var page = _pages.CurrentPage;
-        if (!_entries.TryGetValue(page, out var entry))
+        if (_disposed)
         {
             return;
         }
 
-        if (!entry.View.ReassertAfterShellRestart())
+        // Every window, not only the active page's: a hidden monitor on another page was embedded in the same WorkerW
+        // and dies with it just the same. Dead views are dropped; Reconcile rebuilds the active page's one now and the
+        // others lazily, when their page becomes active.
+        var removedAny = false;
+        foreach (var (page, entry) in _entries.ToList())
         {
-            Remove(page);
+            if (!entry.View.ReassertAfterShellRestart())
+            {
+                Remove(page);
+                removedAny = true;
+            }
+        }
+
+        if (removedAny)
+        {
             Reconcile();
         }
     }
@@ -151,6 +174,11 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
             _sessionLock.LockChanged -= OnLockChanged;
         }
 
+        if (_displayPower is not null)
+        {
+            _displayPower.DisplayOffChanged -= OnDisplayOffChanged;
+        }
+
         foreach (var page in _entries.Keys.ToList())
         {
             try
@@ -166,6 +194,9 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
 
     /// <summary>Gets the number of pages whose monitor window currently exists (tests).</summary>
     internal int WindowCount => _entries.Count;
+
+    /// <summary>Gets a value indicating whether nothing may be shown or sampled: locked / disconnected (the session notifier reports both) or display off.</summary>
+    private bool IsPaused => _locked || _displayOff;
 
     /// <summary>Gets a value indicating whether the monitor of <paramref name="pageId"/> currently holds a metrics lease (tests).</summary>
     /// <param name="pageId">The page.</param>
@@ -194,6 +225,17 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
         Reconcile();
     }
 
+    private void OnDisplayOffChanged(bool off)
+    {
+        if (_displayOff == off)
+        {
+            return;
+        }
+
+        _displayOff = off;
+        Reconcile();
+    }
+
     private SystemMonitorState? StateOf(string pageId)
         => _pages.PageDescriptors.FirstOrDefault(p => p.Id == pageId)?.SystemMonitor;
 
@@ -206,19 +248,20 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
         }
 
         var current = _pages.CurrentPage;
+        var paused = IsPaused;
         foreach (var page in _entries.Keys.ToList())
         {
             if (StateOf(page) is null)
             {
                 Remove(page);
             }
-            else if (_locked || page != current)
+            else if (paused || page != current)
             {
                 Suspend(_entries[page]);
             }
         }
 
-        if (!_locked && StateOf(current) is { } state)
+        if (!paused && StateOf(current) is { } state)
         {
             Present(current, state);
         }
@@ -252,7 +295,8 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
             entry.PingHost = state.PingHost;
         }
 
-        entry.State = state;
+        // UpdateConfiguration may have reported reflowed geometry into the page state; keep that, not the stale copy.
+        entry.State = StateOf(page) ?? state;
         entry.View.Present();
     }
 

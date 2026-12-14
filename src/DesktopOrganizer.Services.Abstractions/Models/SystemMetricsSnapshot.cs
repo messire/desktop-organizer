@@ -72,6 +72,12 @@ public sealed class SystemMetricsSnapshot
     /// <summary>Gets the upload rate in bytes per second.</summary>
     public double NetUpBytesPerSecond { get; private set; }
 
+    /// <summary>
+    /// Gets a counter that grows by one each time the network sampler actually ran (never on a publish caused by
+    /// another section). A consumer that keeps a rate history adds a point only when this changed.
+    /// </summary>
+    public long NetSequence { get; internal set; }
+
     /// <summary>Gets a value indicating whether the disk section has been measured (it may list no drives).</summary>
     public bool HasDisks { get; private set; }
 
@@ -132,6 +138,7 @@ public sealed class SystemMetricsSnapshot
         HasTopGpu = source.HasTopGpu;
         TopGpu.CopyFrom(source.TopGpu);
         SetNet(source.HasNet, source.NetDownBytesPerSecond, source.NetUpBytesPerSecond);
+        NetSequence = source.NetSequence;
         HasDisks = source.HasDisks;
         DiskCount = source.DiskCount;
         Array.Copy(source._disks, _disks, source.DiskCount);

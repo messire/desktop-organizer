@@ -160,6 +160,10 @@ public static class DiConfig
         services.AddSingleton<ISystemMetricsApi, SystemMetricsApi>();
         services.AddSingleton<ISystemMetricsService, SystemMetricsService>();
 
+        // Display on/off for the system monitor's pause: its own hidden listener window, created only while a
+        // subscriber is attached (on the UI thread); disposed with the root provider.
+        services.AddSingleton<IDisplayPowerMonitor, DisplayPowerMonitor>();
+
         // Windows light/dark/high-contrast preferences and the DWM caption colour (design system 1.x,
         // phase 6.1, ADR-047 D-2). The provider owns its own hidden listener window, inert until the UI's
         // theme service calls Start() on the UI thread; disposed with the root provider. The frame theming

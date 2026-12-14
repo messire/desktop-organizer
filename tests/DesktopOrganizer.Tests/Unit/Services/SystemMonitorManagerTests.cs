@@ -17,6 +17,7 @@ public class SystemMonitorManagerTests
     private readonly FakePageManager _pages = new();
     private readonly FakeSystemMetricsLeases _metrics = new();
     private readonly FakeSessionLockNotifier _lock = new();
+    private readonly FakeDisplayPowerMonitor _display = new();
     private readonly Mock<IApplicationStateService> _state = new();
     private readonly List<FakeSystemMonitorView> _views = [];
 
@@ -241,6 +242,39 @@ public class SystemMonitorManagerTests
         Assert.Equal(1, _metrics.ActiveLeases);
     }
 
+    /// <summary>
+    /// A hidden monitor on another page that died with Explorer is dropped too (not only the active page's); it is not
+    /// rebuilt until its page becomes active again, and then exactly once.
+    /// </summary>
+    [Fact]
+    public void ReassertAfterShellRestart_DeadHiddenViewOnOtherPage_IsDroppedAndRebuiltLazily()
+    {
+        _pages.Seed("default", new SystemMonitorState());
+        _pages.Add("p2", new SystemMonitorState());
+        using var manager = CreateStarted();
+        _pages.SwitchTo("p2");
+        _pages.SwitchTo("default");
+        Assert.Equal(2, _views.Count);
+        var hidden = _views[1];
+        Assert.False(hidden.IsShown);
+
+        hidden.Survives = false;
+        manager.ReassertAfterShellRestart();
+
+        Assert.True(hidden.IsClosed);
+        Assert.Equal(1, manager.WindowCount);
+        Assert.Equal(2, _views.Count);
+        Assert.True(_views[0].IsShown);
+        Assert.Equal(1, _metrics.ActiveLeases);
+
+        _pages.SwitchTo("p2");
+
+        Assert.Equal(3, _views.Count);
+        Assert.True(_views[2].IsShown);
+        Assert.True(manager.HoldsLease("p2"));
+        Assert.Equal(1, _metrics.ActiveLeases);
+    }
+
     /// <summary>Disposing the manager closes every window and releases every lease.</summary>
     [Fact]
     public void Dispose_ClosesWindowsAndReleasesLeases()
@@ -317,6 +351,79 @@ public class SystemMonitorManagerTests
         Assert.Single(_views);
     }
 
+    /// <summary>The display turning off suspends the monitor and releases the lease while the session stays unlocked; on again resumes.</summary>
+    [Fact]
+    public void DisplayOff_ReleasesLease_DisplayOnReacquires()
+    {
+        _pages.Seed("default", new SystemMonitorState());
+        using var manager = CreateStarted();
+        var view = Assert.Single(_views);
+
+        _display.Raise(true);
+
+        Assert.Equal(0, _metrics.ActiveLeases);
+        Assert.False(view.IsShown);
+        Assert.False(view.IsClosed);
+
+        _display.Raise(false);
+
+        Assert.True(view.IsShown);
+        Assert.Equal(1, _metrics.ActiveLeases);
+        Assert.Equal(2, _metrics.AcquireCount);
+    }
+
+    /// <summary>Paused = locked OR display off: ending only one of the two does not resume sampling.</summary>
+    [Fact]
+    public void LockAndDisplayOff_ResumesOnlyWhenBothAreOver()
+    {
+        _pages.Seed("default", new SystemMonitorState());
+        using var manager = CreateStarted();
+        var view = Assert.Single(_views);
+
+        _lock.Raise(true);
+        _display.Raise(true);
+        _display.Raise(false);
+
+        Assert.Equal(0, _metrics.ActiveLeases);
+        Assert.False(view.IsShown);
+
+        _display.Raise(true);
+        _lock.Raise(false);
+
+        Assert.Equal(0, _metrics.ActiveLeases);
+        Assert.False(view.IsShown);
+
+        _display.Raise(false);
+
+        Assert.Equal(1, _metrics.ActiveLeases);
+        Assert.True(view.IsShown);
+    }
+
+    /// <summary>A display already off when the manager starts: nothing is leased until it comes back.</summary>
+    [Fact]
+    public void Start_WhileDisplayOff_LeasesNothing()
+    {
+        _pages.Seed("default", new SystemMonitorState());
+        _display.Raise(true);
+
+        using var manager = CreateStarted();
+
+        Assert.Equal(0, _metrics.ActiveLeases);
+        Assert.False(manager.HoldsLease("default"));
+    }
+
+    /// <summary>Disposing the manager unsubscribes from the display monitor too.</summary>
+    [Fact]
+    public void Dispose_UnsubscribesFromDisplayPower()
+    {
+        var manager = CreateStarted();
+        Assert.Equal(1, _display.SubscriberCount);
+
+        manager.Dispose();
+
+        Assert.Equal(0, _display.SubscriberCount);
+    }
+
     /// <summary>Disposing the manager unsubscribes from the lock notifier.</summary>
     [Fact]
     public void Dispose_UnsubscribesFromSessionLock()
@@ -342,7 +449,8 @@ public class SystemMonitorManagerTests
                 _views.Add(view);
                 return view;
             },
-            _lock);
+            _lock,
+            _display);
         manager.Start();
         return manager;
     }

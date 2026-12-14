@@ -1,4 +1,4 @@
-using DesktopOrganizer.Services;
+﻿using DesktopOrganizer.Services;
 using DesktopOrganizer.Services.Abstractions;
 using DesktopOrganizer.Services.Interfaces;
 using DesktopOrganizer.Services.Models.SystemMetrics;
@@ -323,6 +323,23 @@ public class SystemMetricsServiceTests : IDisposable
         _sut.Acquire(SystemMetricsDemand.Cpu).Dispose();
         Thread.Sleep(50);
         Assert.Equal(calls, _api.ProcessorPerformanceCalls);
+    }
+
+    /// <summary>NetSequence advances only when the network sampler ran, not on publishes caused by other sections.</summary>
+    [Fact]
+    public void NetSequence_AdvancesOnlyWithNetworkSamples()
+    {
+        var snapshot = new SystemMetricsSnapshot();
+        long version = 0;
+        using (_sut.Acquire(SystemMetricsDemand.Cpu))
+        {
+            AwaitTrue(() => _sut.TryCopyLatest(snapshot, ref version) && snapshot.HasCpu && version >= 3);
+            Assert.Equal(0, snapshot.NetSequence);
+        }
+
+        using var net = _sut.Acquire(SystemMetricsDemand.Net);
+        AwaitTrue(() => _sut.TryCopyLatest(snapshot, ref version) && snapshot.NetSequence >= 3);
+        Assert.True(snapshot.NetSequence <= version);
     }
 
     /// <summary>The service is disposed by the DI container: it can be disposed without ever having had a lease.</summary>

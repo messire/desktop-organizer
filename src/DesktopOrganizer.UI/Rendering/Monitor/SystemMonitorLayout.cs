@@ -7,7 +7,8 @@
 /// <param name="Bounds">The block's card.</param>
 /// <param name="DrawsChrome">Whether this block draws the card background (blocks sharing a card: only one does).</param>
 /// <param name="TextOrigin">Top-left of the block's text lines (used by the address/ping blocks).</param>
-internal sealed record SystemMonitorSlot(string Name, Rect Bounds, bool DrawsChrome, Point TextOrigin);
+/// <param name="TextRight">Right edge the block's text lines may reach (the card's right edge minus its padding).</param>
+internal sealed record SystemMonitorSlot(string Name, Rect Bounds, bool DrawsChrome, Point TextOrigin, double TextRight = 0);
 
 /// <summary>The computed arrangement of the enabled blocks.</summary>
 /// <param name="Slots">One slot per enabled block, in drawing order.</param>
@@ -135,6 +136,7 @@ internal static class SystemMonitorLayout
         var card = new Rect(x, Pad, width, height);
         var textX = hasMap ? card.Right - MapTextWidth : card.Left + TextPad;
         var textY = card.Top + TextPad;
+        var textRight = card.Right - TextPad;
 
         if (hasMap)
         {
@@ -143,13 +145,13 @@ internal static class SystemMonitorLayout
 
         if (hasIp)
         {
-            slots.Add(new SystemMonitorSlot(SystemMonitorBlockNames.Ip, card, !hasMap, new Point(textX, textY)));
+            slots.Add(new SystemMonitorSlot(SystemMonitorBlockNames.Ip, card, !hasMap, new Point(textX, textY), textRight));
         }
 
         if (hasPing)
         {
             slots.Add(new SystemMonitorSlot(
-                SystemMonitorBlockNames.Ping, card, !hasMap && !hasIp, new Point(textX, textY + (ipLines * LineHeight))));
+                SystemMonitorBlockNames.Ping, card, !hasMap && !hasIp, new Point(textX, textY + (ipLines * LineHeight)), textRight));
         }
 
         return width;

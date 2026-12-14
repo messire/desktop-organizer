@@ -14,10 +14,13 @@ namespace DesktopOrganizer.Services.Tools.SystemMetrics;
 /// inside try/catch/finally and always releases the in-flight flag.
 /// </summary>
 /// <remarks>
-/// The host is resolved lazily on the sampling thread (an IPv4 literal needs no DNS); a failed resolution is retried
-/// after <see cref="ResolveRetryInterval"/>. <see cref="Latest"/> is written by the callback thread and read by the
-/// service thread under a private lock. <see cref="Dispose"/> may block up to ~3 s while a request is in flight —
-/// call it from the service thread, not the UI thread.
+/// The sampling thread never blocks on DNS: an IPv4 literal is parsed in place; a host name starts one
+/// <see cref="Dns.GetHostAddressesAsync(string, AddressFamily, CancellationToken)"/> lookup (at most one in flight, a
+/// failed one is retried after <see cref="ResolveRetryInterval"/>), whose continuation publishes the address with
+/// <see cref="Volatile.Write(ref uint, uint)"/>; <see cref="Sample"/> only reads it and skips the pass until it is
+/// there. <see cref="Latest"/> is written by the callback thread and read by the service thread under a private lock.
+/// <see cref="Dispose"/> may block up to ~3 s while a request is in flight — call it from the service thread, not the
+/// UI thread; at application shutdown <see cref="DisposeWithoutWaiting"/> is used instead.
 /// MANUAL VERIFY (Win10/Win11): host unreachable / no network (expect <see cref="PingStatus.NoReply"/>), host name
 /// instead of an IP literal, firewall blocking ICMP.
 /// </remarks>
@@ -38,6 +41,7 @@ internal sealed unsafe class PingSampler : ISystemMetricsSampler
     private readonly byte* _payload;
     private readonly byte* _reply;
     private uint _destination;
+    private int _resolveInFlight;
     private bool _resolveAttempted;
     private long _nextResolveTimestamp;
     private int _pending;
@@ -115,9 +119,15 @@ internal sealed unsafe class PingSampler : ISystemMetricsSampler
             return;
         }
 
-        if (_destination == 0 && !TryResolve(timestamp))
+        var destination = Volatile.Read(ref _destination);
+        if (destination == 0)
         {
-            return;
+            StartResolve(timestamp);
+            destination = Volatile.Read(ref _destination);
+            if (destination == 0)
+            {
+                return;
+            }
         }
 
         if (Interlocked.CompareExchange(ref _pending, 1, 0) != 0)
@@ -136,7 +146,7 @@ internal sealed unsafe class PingSampler : ISystemMetricsSampler
 
         Sent++;
         _sentTimestamp = timestamp;
-        var result = _api.IcmpSendEcho2(_icmp, _completed, _destination, (nint)_payload, PayloadSize, (nint)_reply, ReplySize, TimeoutMs, out var error);
+        var result = _api.IcmpSendEcho2(_icmp, _completed, destination, (nint)_payload, PayloadSize, (nint)_reply, ReplySize, TimeoutMs, out var error);
 
         // Asynchronous mode: every accepted request signals the event, so its reply is consumed only by
         // OnCompleted. A request rejected outright (0 and not ERROR_IO_PENDING) never signals the event and
@@ -151,46 +161,14 @@ internal sealed unsafe class PingSampler : ISystemMetricsSampler
     }
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
+    public void Dispose() => Release(waitForInFlight: true);
 
-        _disposed = true;
-
-        // The reply buffer and the event must outlive an in-flight request: wait for its completion
-        // (≤ timeout + margin).
-        var spins = 0;
-        while (Volatile.Read(ref _pending) != 0 && spins++ < 30)
-        {
-            Thread.Sleep(100);
-        }
-
-        using (var done = new ManualResetEvent(false))
-        {
-            if (_registration.Unregister(done))
-            {
-                _ = done.WaitOne(2000);
-            }
-        }
-
-        if (_icmp != 0 && _icmp != -1)
-        {
-            _ = _api.IcmpCloseHandle(_icmp);
-        }
-
-        // Still in flight after the wait (should not happen): leak the event and the reply buffer rather than
-        // let the kernel write into freed memory or signal a recycled handle.
-        if (Volatile.Read(ref _pending) == 0)
-        {
-            _completed.Dispose();
-            NativeMemory.Free(_reply);
-        }
-
-        NativeMemory.Free(_payload);
-    }
+    /// <summary>
+    /// Application-shutdown variant of <see cref="Dispose"/>: never waits. A request still in flight keeps its reply
+    /// buffer and completion event alive — deliberately leaked (a few hundred bytes and one event handle, reclaimed
+    /// by the OS when the process exits a moment later) rather than freed under the kernel's feet.
+    /// </summary>
+    public void DisposeWithoutWaiting() => Release(waitForInFlight: false);
 
     private static bool TryParseIpv4(IPAddress? address, out uint destination)
     {
@@ -211,36 +189,127 @@ internal sealed unsafe class PingSampler : ISystemMetricsSampler
         return destination != 0;
     }
 
-    private bool TryResolve(long timestamp)
+    private static uint FirstIpv4(IPAddress[] candidates)
     {
-        if (_resolveAttempted && timestamp < _nextResolveTimestamp)
+        foreach (var candidate in candidates)
         {
-            return false;
+            if (TryParseIpv4(candidate, out var destination))
+            {
+                return destination;
+            }
+        }
+
+        return 0;
+    }
+
+    private void Release(bool waitForInFlight)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+
+        if (waitForInFlight)
+        {
+            // The reply buffer and the event must outlive an in-flight request: wait for its completion
+            // (≤ timeout + margin).
+            var spins = 0;
+            while (Volatile.Read(ref _pending) != 0 && spins++ < 30)
+            {
+                Thread.Sleep(100);
+            }
+
+            using var done = new ManualResetEvent(false);
+            if (_registration.Unregister(done))
+            {
+                _ = done.WaitOne(2000);
+            }
+        }
+        else
+        {
+            // No wait for callbacks already running: they only touch the reply buffer while a request is pending,
+            // and then the buffer is leaked below.
+            _ = _registration.Unregister(null);
+        }
+
+        if (_icmp != 0 && _icmp != -1)
+        {
+            _ = _api.IcmpCloseHandle(_icmp);
+        }
+
+        // Still in flight after the wait (should not happen): leak the event and the reply buffer rather than
+        // let the kernel write into freed memory or signal a recycled handle.
+        if (Volatile.Read(ref _pending) == 0)
+        {
+            _completed.Dispose();
+            NativeMemory.Free(_reply);
+        }
+
+        NativeMemory.Free(_payload);
+    }
+
+    // Sampling thread only. Never blocks: a literal is parsed in place, a name starts one asynchronous lookup.
+    private void StartResolve(long timestamp)
+    {
+        if (Volatile.Read(ref _resolveInFlight) != 0 || (_resolveAttempted && timestamp < _nextResolveTimestamp))
+        {
+            return;
         }
 
         _resolveAttempted = true;
         _nextResolveTimestamp = timestamp + (long)(ResolveRetryInterval.TotalSeconds * Stopwatch.Frequency);
         if (IPAddress.TryParse(Host, out var literal))
         {
-            return TryParseIpv4(literal, out _destination);
+            // An IPv6 or otherwise unusable literal stays unresolved (retried on the same gate, harmlessly).
+            if (TryParseIpv4(literal, out var parsed))
+            {
+                Volatile.Write(ref _destination, parsed);
+            }
+
+            return;
         }
 
+        Task<IPAddress[]> lookup;
         try
         {
-            foreach (var candidate in Dns.GetHostAddresses(Host, AddressFamily.InterNetwork))
-            {
-                if (TryParseIpv4(candidate, out _destination))
-                {
-                    return true;
-                }
-            }
+            lookup = Dns.GetHostAddressesAsync(Host, AddressFamily.InterNetwork);
         }
         catch (Exception ex) when (ex is SocketException or ArgumentException)
         {
-            // Unresolvable host: stay Unknown and retry later.
+            // Invalid name: stay Unknown and retry after the gate.
+            return;
         }
 
-        return false;
+        Volatile.Write(ref _resolveInFlight, 1);
+        _ = lookup.ContinueWith(
+            static (task, state) => ((PingSampler)state!).OnResolved(task),
+            this,
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    // Thread-pool continuation of the lookup: publishes the address (or nothing) and frees the in-flight gate.
+    private void OnResolved(Task<IPAddress[]> lookup)
+    {
+        try
+        {
+            if (lookup.IsCompletedSuccessfully && FirstIpv4(lookup.Result) is var destination and not 0)
+            {
+                Volatile.Write(ref _destination, destination);
+            }
+            else
+            {
+                // Observe a fault (unresolvable host) so it is not reported as unobserved; retried after the gate.
+                _ = lookup.Exception;
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref _resolveInFlight, 0);
+        }
     }
 
     private void Publish(PingReading reading)

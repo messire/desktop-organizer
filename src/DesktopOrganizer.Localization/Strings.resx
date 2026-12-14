@@ -1202,7 +1202,7 @@
     <value>Ping host</value>
   </data>
   <data name="Settings_SystemMonitor_PingHost_Description" xml:space="preserve">
-    <value>Host name or IP address the ping line measures.</value>
+    <value>Host name or IPv4 address. Sends an ICMP ping to this host every 5 seconds.</value>
   </data>
   <data name="Settings_SystemMonitor_WanIp_Header" xml:space="preserve">
     <value>Show WAN IP</value>
@@ -1211,7 +1211,7 @@
     <value>Looks up your public address every 15 minutes.</value>
   </data>
   <data name="Settings_SystemMonitor_WanIp_Privacy" xml:space="preserve">
-    <value>Off by default: it sends a request to a third-party web service.</value>
+    <value>Off by default. When on, the address block contacts api.ipify.org every 15 minutes; only your public IP address is requested and nothing else is sent.</value>
   </data>
   <data name="SystemMonitor_Window_Title" xml:space="preserve">
     <value>System monitor</value>
@@ -1302,6 +1302,21 @@
   </data>
   <data name="SystemMonitor_Unit_Ms" xml:space="preserve">
     <value>ms</value>
+  </data>
+  <data name="SystemMonitor_Menu_Settings" xml:space="preserve">
+    <value>System monitor settings…</value>
+  </data>
+  <data name="SystemMonitor_Menu_Remove" xml:space="preserve">
+    <value>Remove system monitor</value>
+  </data>
+  <data name="SystemMonitor_Confirm_Remove_Title" xml:space="preserve">
+    <value>Remove system monitor</value>
+  </data>
+  <data name="SystemMonitor_Confirm_Remove_Message" xml:space="preserve">
+    <value>Remove the system monitor from this page? You can add it again in Settings.</value>
+  </data>
+  <data name="Settings_SystemMonitor_ActivePage_Format" xml:space="preserve">
+    <value>Applies to the active page: {0}.</value>
   </data>
   <!-- ==== END System monitor ==== -->
 </root>

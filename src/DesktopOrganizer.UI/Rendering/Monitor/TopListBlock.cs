@@ -32,6 +32,7 @@ internal sealed class TopListBlock : SystemMonitorBlock
     private double _header;
     private double _headerTotal;
     private long _headerStep = -1;
+    private TranslateTransform? _iconTransform;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TopListBlock"/> class.
@@ -96,7 +97,8 @@ internal sealed class TopListBlock : SystemMonitorBlock
             TopListKind.Gpu => context.Labels.TopGpu,
             _ => context.Labels.TopRam,
         };
-        dc.DrawText(context.Label(title, 13, palette.Primary, bold: true), new Point(x, bounds.Y + 8));
+        DrawIcon(dc, palette, x, bounds.Y + 9);
+        dc.DrawText(context.Label(title, 13, palette.Primary, bold: true), new Point(x + MonitorIcons.Size + 6, bounds.Y + 8));
         DrawHeaderValue(dc, context, x, width, bounds.Y + 8);
 
         var rowsTop = bounds.Y + 44;
@@ -117,6 +119,25 @@ internal sealed class TopListBlock : SystemMonitorBlock
             var name = context.Text(filled ? _names[i] : "---", 12, filled ? palette.Primary : palette.Secondary, maxWidth: width - valueText.Width - 8);
             dc.DrawText(name, new Point(x, y));
         }
+    }
+
+    private void DrawIcon(DrawingContext dc, SystemMonitorPalette palette, double x, double y)
+    {
+        if (_iconTransform is null)
+        {
+            _iconTransform = new TranslateTransform(x, y);
+            _iconTransform.Freeze();
+        }
+
+        var icon = _kind switch
+        {
+            TopListKind.Cpu => MonitorIcons.Cpu,
+            TopListKind.Gpu => MonitorIcons.Gpu,
+            _ => MonitorIcons.Ram,
+        };
+        dc.PushTransform(_iconTransform);
+        dc.DrawGeometry(null, palette.IconPen, icon);
+        dc.Pop();
     }
 
     private bool ObserveHeader(SystemMetricsSnapshot snapshot, double sum)

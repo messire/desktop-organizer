@@ -20,12 +20,18 @@ namespace DesktopOrganizer.UI.Views;
 /// </summary>
 public partial class SystemMonitorWindow : Window, ISystemMonitorView
 {
+    private const double DragThreshold = 4;
+
     private readonly IDesktopIntegrationService _desktopIntegration;
     private readonly IDesktopScaleProvider _desktopScale;
     private readonly IMonitorService _monitors;
     private readonly ISystemMetricsService _metrics;
     private readonly ILocalizationService _localization;
     private readonly ILayoutEditModeService _layoutEditMode;
+    private readonly IAppSettings _appSettings;
+    private readonly IConfirmationService _confirmation;
+    private readonly Action _openSettings;
+    private readonly Action _removeMonitor;
     private readonly DesktopBandKeeper _bandKeeper;
 
     private SystemMonitorState _state = new();
@@ -33,9 +39,17 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
     private bool _running;
     private bool _cleanedUp;
 
+    // The HWND this window was created with, captured on SourceInitialized (same pattern as
+    // ChildWindow.ShellRecovery): after an Explorer restart WPF may already report IntPtr.Zero, or keep the stale
+    // value, for a window the dying WorkerW took with it; the captured value is what IsWindow must be asked about.
+    private IntPtr _trackedHwnd;
+    private bool _externallyDestroyed;
+
     private bool _dragging;
+    private bool _dragStarted;
     private bool _resizing;
     private Point _gestureStart;
+    private Rect _gestureOrigin;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SystemMonitorWindow"/> class.
@@ -45,14 +59,22 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
     /// <param name="monitors">Monitor topology for placement and re-clamping.</param>
     /// <param name="metrics">The shared metrics source the surface polls.</param>
     /// <param name="localization">Source of the surface's labels.</param>
-    /// <param name="layoutEditMode">Layout lock: moving and resizing are blocked while it is on.</param>
+    /// <param name="layoutEditMode">Layout lock and edit mode: with the normal-mode preference they decide whether moving and resizing are allowed.</param>
+    /// <param name="appSettings">Source of the normal-mode gesture preference.</param>
+    /// <param name="confirmation">Asks before the monitor is removed from the context menu.</param>
+    /// <param name="openSettings">Opens the settings window at the System monitor section.</param>
+    /// <param name="removeMonitor">Removes this page's monitor (the manager closes the window).</param>
     internal SystemMonitorWindow(
         IDesktopIntegrationService desktopIntegration,
         IDesktopScaleProvider desktopScale,
         IMonitorService monitors,
         ISystemMetricsService metrics,
         ILocalizationService localization,
-        ILayoutEditModeService layoutEditMode)
+        ILayoutEditModeService layoutEditMode,
+        IAppSettings appSettings,
+        IConfirmationService confirmation,
+        Action openSettings,
+        Action removeMonitor)
     {
         _desktopIntegration = desktopIntegration;
         _desktopScale = desktopScale;
@@ -60,6 +82,10 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
         _metrics = metrics;
         _localization = localization;
         _layoutEditMode = layoutEditMode;
+        _appSettings = appSettings;
+        _confirmation = confirmation;
+        _openSettings = openSettings;
+        _removeMonitor = removeMonitor;
         InitializeComponent();
 
         _bandKeeper = new DesktopBandKeeper(this, desktopIntegration);
@@ -76,6 +102,9 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
 
         _monitors.MonitorsChanged += OnMonitorsChanged;
         _localization.CultureChanged += OnCultureChanged;
+        _layoutEditMode.PropertyChanged += OnLayoutPolicyChanged;
+        _layoutEditMode.ModeChanged += OnLayoutModeChanged;
+        ApplyGesturePolicy();
     }
 
     /// <inheritdoc />
@@ -93,8 +122,25 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
     /// <inheritdoc />
     public void UpdateConfiguration(SystemMonitorState state)
     {
+        // Reflow: a block toggle changes the design width; keep the user's scale (height over design height), apply it
+        // to the new design and re-clamp into the monitor.
+        var oldDesign = Surface.DesignSize;
+        var scale = oldDesign.Height > 0 && _desktopBounds.Height > 0 ? _desktopBounds.Height / oldDesign.Height : 1;
         _state = state with { Geometry = _state.Geometry };
         ApplyConfiguration(state);
+        if (_dragging || _resizing)
+        {
+            return;
+        }
+
+        var work = SystemMonitorPlacement.WorkAreaFor(_desktopBounds, _monitors);
+        var reflowed = SystemMonitorPlacement.Scaled(_desktopBounds.TopLeft, Surface.DesignSize, scale, work);
+        if (!NearlyEqual(reflowed, _desktopBounds))
+        {
+            _desktopBounds = reflowed;
+            PanelWindowCoordinates.WriteDesktopBounds(this, reflowed, _desktopScale.Current);
+            ReportGeometry();
+        }
     }
 
     /// <inheritdoc />
@@ -124,15 +170,19 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
     /// <inheritdoc />
     public bool ReassertAfterShellRestart()
     {
-        var hwnd = new WindowInteropHelper(this).Handle;
+        var current = new WindowInteropHelper(this).Handle;
+        var hwnd = _trackedHwnd != IntPtr.Zero ? _trackedHwnd : current;
         if (hwnd == IntPtr.Zero)
         {
+            // Never had a native window: nothing to re-assert, nothing lost.
             return true;
         }
 
-        if (!_desktopIntegration.IsWindowAlive(hwnd))
+        if (_externallyDestroyed || current != hwnd || !_desktopIntegration.IsWindowAlive(hwnd))
         {
-            // The WorkerW parent died with Explorer, and the window with it: WPF never saw a close.
+            // The WorkerW parent died with Explorer, and the window with it (WPF may not have seen a close):
+            // release what the close path would have and let the manager rebuild the view.
+            _externallyDestroyed = true;
             CleanUp();
             return false;
         }
@@ -143,11 +193,49 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
         return true;
     }
 
+    /// <summary>
+    /// Closes the window for good. Safe on a window whose HWND was destroyed from outside (Explorer restart): the
+    /// clean-up runs first and never depends on the native window, and WPF's close path is only attempted when the
+    /// window is still alive; a dead window's managed shell is left to the GC.
+    /// </summary>
+    void ISystemMonitorView.Close()
+    {
+        CleanUp();
+        if (_externallyDestroyed || !IsNativeWindowAlive())
+        {
+            return;
+        }
+
+        try
+        {
+            Close();
+        }
+        catch (InvalidOperationException)
+        {
+            // Already closing / closed (e.g. during application shutdown): the clean-up above already ran.
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnMouseEnter(MouseEventArgs e)
+    {
+        base.OnMouseEnter(e);
+        UpdateGripVisibility();
+    }
+
+    /// <inheritdoc />
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        UpdateGripVisibility();
+    }
+
     /// <inheritdoc />
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
         var hwnd = new WindowInteropHelper(this).Handle;
+        _trackedHwnd = hwnd;
         _desktopIntegration.EmbedInDesktop(hwnd);
         _desktopScale.ReportPanelWindow(hwnd);
     }
@@ -176,10 +264,24 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
         base.OnClosed(e);
     }
 
+    private static bool NearlyEqual(Rect a, Rect b)
+        => Math.Abs(a.X - b.X) < 0.5 && Math.Abs(a.Y - b.Y) < 0.5 && Math.Abs(a.Width - b.Width) < 0.5 && Math.Abs(a.Height - b.Height) < 0.5;
+
     private void ApplyConfiguration(SystemMonitorState state)
     {
         Surface.Configure(state.Blocks, state.WanIp);
         Surface.SetLabels(SystemMonitorLabels.FromLocalization(_localization), _localization.CurrentCulture);
+    }
+
+    private bool IsNativeWindowAlive()
+    {
+        if (_trackedHwnd == IntPtr.Zero)
+        {
+            // Never shown: WPF's Close is a plain managed close.
+            return true;
+        }
+
+        return new WindowInteropHelper(this).Handle == _trackedHwnd && _desktopIntegration.IsWindowAlive(_trackedHwnd);
     }
 
     private void CleanUp()
@@ -192,6 +294,8 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
         _cleanedUp = true;
         _monitors.MonitorsChanged -= OnMonitorsChanged;
         _localization.CultureChanged -= OnCultureChanged;
+        _layoutEditMode.PropertyChanged -= OnLayoutPolicyChanged;
+        _layoutEditMode.ModeChanged -= OnLayoutModeChanged;
         if (_running)
         {
             _running = false;
@@ -221,17 +325,90 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
             ReportGeometry();
         }));
 
-    private bool CanChangeLayout() => !_layoutEditMode.IsLayoutLocked;
+    private void MonitorMenu_Opened(object sender, RoutedEventArgs e)
+        => LockMenuItem.IsChecked = _layoutEditMode.IsLayoutLocked;
+
+    private void SettingsMenu_Click(object sender, RoutedEventArgs e) => _openSettings();
+
+    private void LockMenu_Click(object sender, RoutedEventArgs e)
+        => _layoutEditMode.IsLayoutLocked = LockMenuItem.IsChecked;
+
+    private void RemoveMenu_Click(object sender, RoutedEventArgs e)
+        => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            // Deferred out of the menu's own click handling: removing closes this very window.
+            if (_cleanedUp)
+            {
+                return;
+            }
+
+            if (_confirmation.Confirm(
+                    _localization.GetString("SystemMonitor_Confirm_Remove_Message"),
+                    _localization.GetString("SystemMonitor_Confirm_Remove_Title"),
+                    MessageBoxImage.Warning))
+            {
+                _removeMonitor();
+            }
+        }));
+
+    private LayoutGestureAllowance Gestures() => LayoutGesturePolicy.Resolve(
+        _layoutEditMode.Mode,
+        _layoutEditMode.IsLayoutLocked,
+        NormalModeLayoutGesturesParser.ParseOrMoveOnly(_appSettings.NormalModeLayoutGestures));
+
+    private void OnLayoutPolicyChanged(object? sender, EventArgs e) => OnLayoutPolicyChangedCore();
+
+    private void OnLayoutModeChanged(object? sender, LayoutModeChangedEventArgs e) => OnLayoutPolicyChangedCore();
+
+    private void OnLayoutPolicyChangedCore()
+    {
+        if (Dispatcher.CheckAccess())
+        {
+            ApplyGesturePolicy();
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(new Action(ApplyGesturePolicy));
+        }
+    }
+
+    private void ApplyGesturePolicy()
+    {
+        if (_cleanedUp)
+        {
+            return;
+        }
+
+        var allowance = Gestures();
+        if ((_dragging && !allowance.CanMove) || (_resizing && !allowance.CanResize))
+        {
+            // The policy turned the gesture off mid-flight: keep what the user has so far and stop.
+            CommitGesture();
+            Surface.ReleaseMouseCapture();
+            ResizeGrip.ReleaseMouseCapture();
+        }
+
+        UpdateGripVisibility();
+    }
+
+    private void UpdateGripVisibility()
+    {
+        var show = Gestures().CanResize
+            && (IsMouseOver || _resizing || _layoutEditMode.Mode == LayoutInteractionMode.EditLayout);
+        ResizeGrip.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void OnSurfaceMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (!CanChangeLayout() || e.ChangedButton != MouseButton.Left)
+        if (e.ChangedButton != MouseButton.Left || !Gestures().CanMove)
         {
             return;
         }
 
         _dragging = true;
+        _dragStarted = false;
         _gestureStart = e.GetPosition(this);
+        _gestureOrigin = _desktopBounds;
         Surface.CaptureMouse();
         e.Handled = true;
     }
@@ -247,8 +424,19 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
         // press point is exactly how far the window still has to move.
         var current = e.GetPosition(this);
         var delta = current - _gestureStart;
+        if (!_dragStarted)
+        {
+            if (Math.Max(Math.Abs(delta.X), Math.Abs(delta.Y)) < DragThreshold)
+            {
+                return;
+            }
+
+            _dragStarted = true;
+        }
+
         var bounds = PanelWindowCoordinates.ReadDesktopBounds(this, _desktopScale.Current);
-        _desktopBounds = new Rect(bounds.X + delta.X, bounds.Y + delta.Y, bounds.Width, bounds.Height);
+        var proposed = new Rect(bounds.X + delta.X, bounds.Y + delta.Y, bounds.Width, bounds.Height);
+        _desktopBounds = SystemMonitorPlacement.ClampMove(proposed, _monitors);
         PanelWindowCoordinates.WriteDesktopPosition(this, _desktopBounds.TopLeft, _desktopScale.Current);
     }
 
@@ -262,13 +450,14 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
 
     private void OnGripMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (!CanChangeLayout() || e.ChangedButton != MouseButton.Left)
+        if (e.ChangedButton != MouseButton.Left || !Gestures().CanResize)
         {
             return;
         }
 
         _resizing = true;
         _gestureStart = e.GetPosition(ResizeGrip);
+        _gestureOrigin = _desktopBounds;
         ResizeGrip.CaptureMouse();
         e.Handled = true;
     }
@@ -280,9 +469,16 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
             return;
         }
 
+        // Aspect-locked to the design size: the pointer drives the width, the height follows.
         var delta = e.GetPosition(ResizeGrip) - _gestureStart;
-        Width = Math.Max(SystemMonitorPlacement.MinWidth, ActualWidth + delta.X);
-        Height = Math.Max(SystemMonitorPlacement.MinHeight, ActualHeight + delta.Y);
+        var bounds = PanelWindowCoordinates.ReadDesktopBounds(this, _desktopScale.Current);
+        var work = SystemMonitorPlacement.WorkAreaFor(bounds, _monitors);
+        var resized = SystemMonitorPlacement.ResizeByWidth(bounds, Surface.DesignSize, bounds.Width + delta.X, work);
+        if (!NearlyEqual(resized, bounds))
+        {
+            _desktopBounds = resized;
+            PanelWindowCoordinates.WriteDesktopBounds(this, resized, _desktopScale.Current);
+        }
     }
 
     private void OnGripMouseUp(object sender, MouseButtonEventArgs e)
@@ -311,13 +507,22 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
     private void CommitGesture()
     {
         EndGestures();
-        _desktopBounds = PanelWindowCoordinates.ReadDesktopBounds(this, _desktopScale.Current);
-        ReportGeometry();
+        var committed = PanelWindowCoordinates.ReadDesktopBounds(this, _desktopScale.Current);
+        var changed = !NearlyEqual(committed, _gestureOrigin);
+        _desktopBounds = changed ? committed : _gestureOrigin;
+        UpdateGripVisibility();
+
+        // A plain click (or a drag that ended where it began) writes no state.
+        if (changed)
+        {
+            ReportGeometry();
+        }
     }
 
     private void EndGestures()
     {
         _dragging = false;
+        _dragStarted = false;
         _resizing = false;
     }
 

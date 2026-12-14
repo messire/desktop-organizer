@@ -1197,7 +1197,7 @@
     <value>Хост для ping</value>
   </data>
   <data name="Settings_SystemMonitor_PingHost_Description" xml:space="preserve">
-    <value>Имя хоста или IP-адрес для измерения ping.</value>
+    <value>Имя хоста или IPv4-адрес. На этот хост каждые 5 секунд отправляется ICMP-ping.</value>
   </data>
   <data name="Settings_SystemMonitor_WanIp_Header" xml:space="preserve">
     <value>Показывать внешний IP</value>
@@ -1206,7 +1206,7 @@
     <value>Узнаёт ваш публичный адрес раз в 15 минут.</value>
   </data>
   <data name="Settings_SystemMonitor_WanIp_Privacy" xml:space="preserve">
-    <value>По умолчанию выключено: отправляется запрос стороннему веб-сервису.</value>
+    <value>По умолчанию выключено. Если включить, блок адреса обращается к api.ipify.org каждые 15 минут; запрашивается только ваш публичный IP-адрес, ничего больше не отправляется.</value>
   </data>
   <data name="SystemMonitor_Window_Title" xml:space="preserve">
     <value>Системный монитор</value>
@@ -1297,6 +1297,21 @@
   </data>
   <data name="SystemMonitor_Unit_Ms" xml:space="preserve">
     <value>мс</value>
+  </data>
+  <data name="SystemMonitor_Menu_Settings" xml:space="preserve">
+    <value>Параметры системного монитора…</value>
+  </data>
+  <data name="SystemMonitor_Menu_Remove" xml:space="preserve">
+    <value>Удалить системный монитор</value>
+  </data>
+  <data name="SystemMonitor_Confirm_Remove_Title" xml:space="preserve">
+    <value>Удаление системного монитора</value>
+  </data>
+  <data name="SystemMonitor_Confirm_Remove_Message" xml:space="preserve">
+    <value>Удалить системный монитор с этой страницы? Его можно снова добавить в параметрах.</value>
+  </data>
+  <data name="Settings_SystemMonitor_ActivePage_Format" xml:space="preserve">
+    <value>Относится к активной странице: {0}.</value>
   </data>
   <!-- ==== END System monitor ==== -->
 </root>

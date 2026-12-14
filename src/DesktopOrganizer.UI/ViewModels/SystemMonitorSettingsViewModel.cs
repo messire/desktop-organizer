@@ -1,7 +1,11 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using DesktopOrganizer.Services.Abstractions;
 using DesktopOrganizer.UI.Commands;
+using DesktopOrganizer.UI.Localization;
 using DesktopOrganizer.UI.Models;
 using DesktopOrganizer.UI.Rendering.Monitor;
 using DesktopOrganizer.UI.Services;
@@ -19,6 +23,8 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
 
     private readonly ISystemMonitorManager _manager;
     private readonly ILocalizationService _localization;
+    private readonly IPageManager _pageManager;
+    private readonly IConfirmationService _confirmation;
     private bool _syncing;
     private string _pingHost = SystemMonitorState.DefaultPingHost;
     private bool _wanIp;
@@ -29,13 +35,21 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
     /// </summary>
     /// <param name="manager">The monitor manager.</param>
     /// <param name="localization">Resolves the block names.</param>
-    public SystemMonitorSettingsViewModel(ISystemMonitorManager manager, ILocalizationService localization)
+    /// <param name="pageManager">Names the active page in the section description.</param>
+    /// <param name="confirmation">Asks before the monitor is removed.</param>
+    public SystemMonitorSettingsViewModel(
+        ISystemMonitorManager manager,
+        ILocalizationService localization,
+        IPageManager pageManager,
+        IConfirmationService confirmation)
     {
         _manager = manager;
         _localization = localization;
+        _pageManager = pageManager;
+        _confirmation = confirmation;
         Blocks = [.. SystemMonitorBlockNames.All.Select(name => new SystemMonitorBlockOption(name, LabelOf(name), false, OnBlockToggled))];
         AddCommand = new RelayCommand(_manager.AddToCurrentPage, () => !_hasMonitor);
-        RemoveCommand = new RelayCommand(_manager.RemoveFromCurrentPage, () => _hasMonitor);
+        RemoveCommand = new RelayCommand(RemoveWithConfirmation, () => _hasMonitor);
 
         _manager.Changed += OnManagerChanged;
         _localization.CultureChanged += OnCultureChanged;
@@ -60,23 +74,39 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
     /// <summary>Gets a value indicating whether the active page has no monitor.</summary>
     public bool HasNoMonitor => !_hasMonitor;
 
-    /// <summary>Gets or sets the host the ping block targets; blank restores the default.</summary>
+    /// <summary>Gets the section description with the name of the page the monitor settings apply to.</summary>
+    public string OnPageDescription
+        => _localization.GetString("Settings_SystemMonitor_OnPage_Description") + " "
+            + _localization.Format("Settings_SystemMonitor_ActivePage_Format", ActivePageName());
+
+    /// <summary>Gets a value indicating whether the ping block is shown, so its host field is relevant.</summary>
+    public bool IsPingEnabled => Blocks.Any(b => b.IsEnabled && b.Name == SystemMonitorBlockNames.Ping);
+
+    /// <summary>Gets a value indicating whether the address block is shown, so the WAN toggle is relevant.</summary>
+    public bool IsIpEnabled => Blocks.Any(b => b.IsEnabled && b.Name == SystemMonitorBlockNames.Ip);
+
+    /// <summary>
+    /// Gets or sets the host the ping block targets. Blank restores the default; anything that is not a host name or an
+    /// IPv4 address (a URL, a port, an IPv6 literal, …) is rejected and the previous value stays.
+    /// </summary>
     public string PingHost
     {
         get => _pingHost;
         set
         {
-            var host = Normalize(value);
-            if (host == _pingHost)
+            var host = NormalizePingHost(value);
+            var changed = host is not null && host != _pingHost;
+            if (changed)
             {
-                return;
+                _pingHost = host!;
             }
 
-            _pingHost = host;
+            // Always raised, even when nothing changed: the text box may show a rejected or normalized text that must snap back.
             Raise(nameof(PingHost));
-            if (!_syncing)
+            if (changed && !_syncing)
             {
-                _manager.Update(state => state with { PingHost = host });
+                var applied = _pingHost;
+                _manager.Update(state => state with { PingHost = applied });
             }
         }
     }
@@ -129,7 +159,13 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
         return result;
     }
 
-    private static string Normalize(string? value)
+    /// <summary>
+    /// Validates the ping host: blank gives the default, a DNS host name (letters, digits, hyphens, underscores, dots) or a
+    /// dotted IPv4 address is kept (trimmed), anything else — URLs, ports, paths, IPv6, spaces — is rejected.
+    /// </summary>
+    /// <param name="value">The text the user typed.</param>
+    /// <returns>The host to use, or <see langword="null"/> when the text is not acceptable.</returns>
+    internal static string? NormalizePingHost(string? value)
     {
         var trimmed = (value ?? string.Empty).Trim();
         if (trimmed.Length == 0)
@@ -137,9 +173,26 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
             return SystemMonitorState.DefaultPingHost;
         }
 
-        // A host name or address has no spaces: keep the first token, bounded to the DNS name limit.
-        var token = trimmed.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries)[0];
-        return token.Length > MaxPingHostLength ? token[..MaxPingHostLength] : token;
+        if (trimmed.Length > MaxPingHostLength)
+        {
+            return null;
+        }
+
+        if (trimmed.All(c => char.IsAsciiDigit(c) || c == '.'))
+        {
+            // Looks numeric: it must be a real dotted-quad IPv4 address.
+            return trimmed.Count(c => c == '.') == 3
+                && IPAddress.TryParse(trimmed, out var address)
+                && address.AddressFamily == AddressFamily.InterNetwork
+                ? trimmed
+                : null;
+        }
+
+        var labels = trimmed.Split('.');
+        var valid = labels.All(label => label.Length is > 0 and <= 63
+            && label.All(c => char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_')
+            && label[0] != '-' && label[^1] != '-');
+        return valid ? trimmed : null;
     }
 
     private static int RankOf(string? name)
@@ -157,8 +210,32 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
 
     private string LabelOf(string block) => _localization.GetString(SystemMonitorBlockNames.LabelKey(block));
 
+    private string ActivePageName()
+    {
+        var id = _pageManager.CurrentPage;
+        return PageDisplayNames.Resolve(id, _pageManager.GetPageName(id), _localization.CurrentCulture);
+    }
+
+    private void RemoveWithConfirmation()
+    {
+        if (_confirmation.Confirm(
+                _localization.GetString("SystemMonitor_Confirm_Remove_Message"),
+                _localization.GetString("SystemMonitor_Confirm_Remove_Title"),
+                MessageBoxImage.Warning))
+        {
+            _manager.RemoveFromCurrentPage();
+        }
+    }
+
     private void OnBlockToggled(SystemMonitorBlockOption option, bool enabled)
     {
+        if (!_syncing && !enabled && Blocks.All(b => !b.IsEnabled))
+        {
+            // The last block cannot be switched off: undo (the checkbox is also disabled while it is the only one).
+            option.SetEnabledSilently(true);
+            return;
+        }
+
         if (!_syncing)
         {
             _manager.Update(state => state with { Blocks = WithBlock(state.Blocks, option.Name, enabled) });
@@ -169,6 +246,7 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
 
     private void OnCultureChanged(object? sender, CultureChangedEventArgs e)
     {
+        Raise(nameof(OnPageDescription));
         foreach (var option in Blocks)
         {
             option.SetLabel(LabelOf(option.Name));
@@ -191,8 +269,17 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
 
             _pingHost = state?.PingHost ?? SystemMonitorState.DefaultPingHost;
             _wanIp = state?.WanIp ?? false;
+            var onlyOne = Blocks.Count(b => b.IsEnabled) == 1;
+            foreach (var option in Blocks)
+            {
+                option.SetCanToggle(!(onlyOne && option.IsEnabled));
+            }
+
             Raise(nameof(PingHost));
             Raise(nameof(WanIp));
+            Raise(nameof(IsPingEnabled));
+            Raise(nameof(IsIpEnabled));
+            Raise(nameof(OnPageDescription));
             if (hadMonitor != _hasMonitor)
             {
                 Raise(nameof(HasMonitor));

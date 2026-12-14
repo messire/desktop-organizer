@@ -38,6 +38,7 @@ public class SystemMetricsSnapshotTests
         Assert.True(target.HasNet);
         Assert.Equal(1234.5, target.NetDownBytesPerSecond);
         Assert.Equal(67.5, target.NetUpBytesPerSecond);
+        Assert.Equal(42, target.NetSequence);
         Assert.True(target.HasDisks);
         Assert.Equal(2, target.DiskCount);
         Assert.Equal(new SystemMetricsDiskInfo('D', false, 0, 0), target.GetDisk(1));
@@ -182,6 +183,7 @@ public class SystemMetricsSnapshotTests
         s.TopRam.Add(4096, 100, "big.exe");
         s.TopRam.Add(2048, 101, "medium.exe");
         s.SetNet(true, 1234.5, 67.5);
+        s.NetSequence = 42;
         s.SetDisks(
         [
             new SystemMetricsDiskInfo('C', true, 10, 20),

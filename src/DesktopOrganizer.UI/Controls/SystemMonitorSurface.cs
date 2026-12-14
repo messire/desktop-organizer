@@ -10,7 +10,7 @@ namespace DesktopOrganizer.UI.Controls;
 /// <summary>
 /// The system monitor's drawing surface (docs/PLANS/system-monitor-plan.md §1.1): a <see cref="FrameworkElement"/> that
 /// owns one <see cref="DrawingVisual"/> per enabled block and nothing else — no bindings, no <c>ItemsControl</c>, no
-/// animations. While started, a 1 Hz <see cref="DispatcherTimer"/> at <see cref="DispatcherPriority.Render"/> copies the
+/// animations. While started, a ~1 Hz <see cref="DispatcherTimer"/> (re-aligned to the next second boundary on every tick, so the clock never skips a second) at <see cref="DispatcherPriority.Render"/> copies the
 /// latest metrics into one reused <see cref="SystemMetricsSnapshot"/>; every block then decides for itself whether its
 /// data changed and redraws only if so (<see cref="TotalRedrawCount"/> exposes that for tests). Brushes and pens are
 /// frozen and come from the application's theme resources; the whole strip is laid out in design units and scaled
@@ -18,7 +18,10 @@ namespace DesktopOrganizer.UI.Controls;
 /// </summary>
 public sealed class SystemMonitorSurface : FrameworkElement
 {
-    private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(1);
+    /// <summary>What a value shows until the first metrics snapshot has arrived (instead of "not available").</summary>
+    internal const string PendingText = "--";
+
+    private const int TickMarginMs = 20;
 
     private readonly VisualCollection _visuals;
     private readonly SystemMetricsSnapshot _snapshot = new();
@@ -33,6 +36,7 @@ public sealed class SystemMonitorSurface : FrameworkElement
     private DispatcherTimer? _timer;
     private ISystemMetricsService? _metrics;
     private long _version;
+    private bool _awaitingFirst;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SystemMonitorSurface"/> class.
@@ -58,6 +62,12 @@ public sealed class SystemMonitorSurface : FrameworkElement
 
     /// <inheritdoc />
     protected override int VisualChildrenCount => _visuals.Count;
+
+    /// <summary>The delay until just after the next whole second of <paramref name="now"/> (a small margin keeps the tick from landing early).</summary>
+    /// <param name="now">The current local time.</param>
+    /// <returns>An interval between about 20 ms and 1.02 s.</returns>
+    internal static TimeSpan NextTickInterval(DateTime now)
+        => TimeSpan.FromMilliseconds(1000 + TickMarginMs - now.Millisecond);
 
     /// <summary>Returns how many times the block named <paramref name="block"/> was drawn (0 if it is not shown).</summary>
     /// <param name="block">Canonical block name.</param>
@@ -93,6 +103,8 @@ public sealed class SystemMonitorSurface : FrameworkElement
         ArgumentNullException.ThrowIfNull(metrics);
         _metrics = metrics;
         _version = 0;
+        _awaitingFirst = true;
+        InvalidateContext();
         _timer ??= CreateTimer();
         _timer.Start();
         OnTick(this, EventArgs.Empty);
@@ -150,7 +162,7 @@ public sealed class SystemMonitorSurface : FrameworkElement
 
     private DispatcherTimer CreateTimer()
     {
-        var timer = new DispatcherTimer(DispatcherPriority.Render, Dispatcher) { Interval = TickInterval };
+        var timer = new DispatcherTimer(DispatcherPriority.Render, Dispatcher) { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += OnTick;
         return timer;
     }
@@ -163,7 +175,21 @@ public sealed class SystemMonitorSurface : FrameworkElement
         }
 
         var changed = _metrics.TryCopyLatest(_snapshot, ref _version);
-        Refresh(_snapshot, DateTime.Now, changed);
+        if (_awaitingFirst && _snapshot.Version > 0)
+        {
+            // The first valid snapshot: from now on a missing value really is "not available".
+            _awaitingFirst = false;
+            InvalidateContext();
+        }
+
+        var now = DateTime.Now;
+        Refresh(_snapshot, now, changed);
+
+        // Realign to the next second boundary so a drifting 1 s period can never skip a displayed second.
+        if (_timer is not null)
+        {
+            _timer.Interval = NextTickInterval(DateTime.Now);
+        }
     }
 
     private void RefreshNow() => Refresh(_snapshot, DateTime.Now, false);
@@ -184,7 +210,7 @@ public sealed class SystemMonitorSurface : FrameworkElement
             }
 
             var palette = SystemMonitorPalette.Create(ResourceLookup);
-            _context = new SystemMonitorDrawContext(palette, _labels, _culture, _pixelsPerDip)
+            _context = new SystemMonitorDrawContext(palette, _awaitingFirst ? _labels with { NotAvailable = PendingText } : _labels, _culture, _pixelsPerDip)
             {
                 HasMap = _blockNames.Contains(SystemMonitorBlockNames.Map),
                 ShowWanIp = _showWanIp,

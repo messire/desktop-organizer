@@ -149,6 +149,88 @@ public class SystemMonitorLayoutTests
         Assert.Equal(new[] { "clock", "future", "net", "map" }, SystemMonitorSettingsViewModel.WithBlock(current, "clock", true));
     }
 
+    /// <summary>A reflow after a block toggle keeps the user's scale and pulls the new size into the work area.</summary>
+    [Fact]
+    public void Scaled_KeepsScaleAndClampsIntoWorkArea()
+    {
+        var work = new Rect(0, 0, 1000, 800);
+
+        var rect = SystemMonitorPlacement.Scaled(new Point(900, 700), new Size(800, 300), 0.75, work);
+
+        Assert.Equal(new Size(600, 225), rect.Size);
+        Assert.Equal(new Point(400, 575), rect.TopLeft);
+    }
+
+    /// <summary>The scale never leaves the half-size .. fits-the-monitor range.</summary>
+    [Fact]
+    public void Scaled_ClampsScaleToRange()
+    {
+        var work = new Rect(0, 0, 1000, 800);
+
+        Assert.Equal(new Size(400, 150), SystemMonitorPlacement.Scaled(default, new Size(800, 300), 0.1, work).Size);
+        Assert.Equal(new Size(1000, 375), SystemMonitorPlacement.Scaled(default, new Size(800, 300), 9, work).Size);
+    }
+
+    /// <summary>A resize keeps the aspect ratio of the design size and takes the width from the pointer.</summary>
+    [Fact]
+    public void ResizeByWidth_LocksAspectToDesignSize()
+    {
+        var work = new Rect(0, 0, 3000, 2000);
+        var start = new Rect(10, 20, 800, 300);
+
+        var rect = SystemMonitorPlacement.ResizeByWidth(start, new Size(800, 300), 1200, work);
+
+        Assert.Equal(new Rect(10, 20, 1200, 450), rect);
+    }
+
+    /// <summary>Near the design size the resize snaps to exactly 1x; below half it stops at half.</summary>
+    [Fact]
+    public void ResizeByWidth_SnapsToDesignSizeAndStopsAtHalf()
+    {
+        var work = new Rect(0, 0, 3000, 2000);
+        var start = new Rect(0, 0, 800, 300);
+
+        Assert.Equal(new Size(800, 300), SystemMonitorPlacement.ResizeByWidth(start, new Size(800, 300), 815, work).Size);
+        Assert.Equal(new Size(400, 150), SystemMonitorPlacement.ResizeByWidth(start, new Size(800, 300), 50, work).Size);
+    }
+
+    /// <summary>A drag that stays reachable is untouched; one that leaves less than 48 DIP on a monitor is pulled back.</summary>
+    [Fact]
+    public void ClampMove_KeepsAtLeast48DipOnAMonitor()
+    {
+        var monitors = Monitors(new MonitorInfo("DISPLAY1", new Rect(0, 0, 1000, 800), new Rect(0, 0, 1000, 760), true));
+        monitors.Setup(m => m.GetMonitors()).Returns([new MonitorInfo("DISPLAY1", new Rect(0, 0, 1000, 800), new Rect(0, 0, 1000, 760), true)]);
+
+        var inside = new Rect(-300, 10, 400, 200);
+        var farRight = new Rect(5000, 10, 400, 200);
+        var farUp = new Rect(100, -1000, 400, 200);
+
+        Assert.Equal(inside, SystemMonitorPlacement.ClampMove(inside, monitors.Object));
+        Assert.Equal(new Rect(952, 10, 400, 200), SystemMonitorPlacement.ClampMove(farRight, monitors.Object));
+        Assert.Equal(new Rect(100, -152, 400, 200), SystemMonitorPlacement.ClampMove(farUp, monitors.Object));
+    }
+
+    /// <summary>Only a host name, an IPv4 address, or blank (the default) is accepted as a ping host.</summary>
+    /// <param name="input">What the user typed.</param>
+    /// <param name="expected">The accepted host, or <see langword="null"/> when rejected.</param>
+    [Theory]
+    [InlineData("example.com", "example.com")]
+    [InlineData("  8.8.8.8 ", "8.8.8.8")]
+    [InlineData("my-router_1.lan", "my-router_1.lan")]
+    [InlineData("", SystemMonitorState.DefaultPingHost)]
+    [InlineData("   ", SystemMonitorState.DefaultPingHost)]
+    [InlineData("https://example.com", null)]
+    [InlineData("example.com:80", null)]
+    [InlineData("example.com/path", null)]
+    [InlineData("two words", null)]
+    [InlineData("::1", null)]
+    [InlineData("300.1.1.1", null)]
+    [InlineData("1.1.1", null)]
+    [InlineData("-bad.com", null)]
+    [InlineData("a..b", null)]
+    public void NormalizePingHost_AcceptsOnlyHostOrIpv4(string input, string? expected)
+        => Assert.Equal(expected, SystemMonitorSettingsViewModel.NormalizePingHost(input));
+
     private static Mock<IMonitorService> Monitors(MonitorInfo primary)
     {
         var mock = new Mock<IMonitorService>();

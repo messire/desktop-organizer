@@ -11,7 +11,7 @@ namespace DesktopOrganizer.UI.Rendering.Monitor;
 internal sealed class SystemMonitorDrawContext
 {
     private readonly Dictionary<(string Text, double Size, bool Bold, Brush Brush), FormattedText> _staticText = [];
-    private readonly Dictionary<double, Brush> _gradients = [];
+    private readonly Dictionary<(double X, double Width), Brush> _gradients = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SystemMonitorDrawContext"/> class.
@@ -99,24 +99,25 @@ internal sealed class SystemMonitorDrawContext
         return formatted;
     }
 
-    /// <summary>Returns the success-to-critical gradient for a bar of <paramref name="width"/>, in the bar's own coordinates.</summary>
+    /// <summary>Returns the success-to-critical gradient for a bar at <paramref name="x"/> of <paramref name="width"/> (absolute design coordinates).</summary>
+    /// <param name="x">Left edge of the full (empty) bar.</param>
     /// <param name="width">Full (empty) bar width.</param>
     /// <returns>A shared frozen brush.</returns>
-    public Brush UsageGradient(double width)
+    public Brush UsageGradient(double x, double width)
     {
-        if (!_gradients.TryGetValue(width, out var brush))
+        if (!_gradients.TryGetValue((x, width), out var brush))
         {
             var gradient = new LinearGradientBrush
             {
                 MappingMode = BrushMappingMode.Absolute,
-                StartPoint = new Point(0, 0),
-                EndPoint = new Point(width, 0),
+                StartPoint = new Point(x, 0),
+                EndPoint = new Point(x + width, 0),
             };
             gradient.GradientStops.Add(new GradientStop(Palette.SuccessColor, 0));
             gradient.GradientStops.Add(new GradientStop(Palette.CautionColor, 0.6));
             gradient.GradientStops.Add(new GradientStop(Palette.CriticalColor, 1));
             gradient.Freeze();
-            _gradients[width] = gradient;
+            _gradients[(x, width)] = gradient;
             brush = gradient;
         }
 
@@ -136,9 +137,7 @@ internal sealed class SystemMonitorDrawContext
             return;
         }
 
-        // The gradient is defined for the full bar width starting at x = 0, so shift it onto the bar.
-        dc.PushTransform(new TranslateTransform(bar.X, bar.Y));
-        dc.DrawRectangle(UsageGradient(bar.Width), null, new Rect(0, 0, filled, bar.Height));
-        dc.Pop();
+        // The cached gradient is defined in absolute design coordinates for exactly this bar, so no per-draw transform.
+        dc.DrawRectangle(UsageGradient(bar.X, bar.Width), null, new Rect(bar.X, bar.Y, filled, bar.Height));
     }
 }

@@ -20,6 +20,23 @@
         SystemMonitorSurface from the theme's Theme.* brushes, so nothing here hard-codes a colour. Embedding into
         the desktop layer and the desktop-band keeping are done in code-behind after the HWND exists.
     -->
+    <Window.ContextMenu>
+        <!-- Same menu styles as the fence panel's HeaderContextMenu (Theme.ContextMenu / Theme.MenuItem). -->
+        <ContextMenu Style="{StaticResource Theme.ContextMenu}"
+                     Opened="MonitorMenu_Opened">
+            <ContextMenu.Resources>
+                <Style TargetType="MenuItem" BasedOn="{StaticResource Theme.MenuItem}"/>
+                <Style TargetType="Separator" BasedOn="{StaticResource Theme.Separator}"/>
+            </ContextMenu.Resources>
+            <MenuItem Header="{loc:Loc SystemMonitor_Menu_Settings}" Click="SettingsMenu_Click"/>
+            <MenuItem x:Name="LockMenuItem"
+                      Header="{loc:Loc Common_LockLayout}"
+                      IsCheckable="True"
+                      Click="LockMenu_Click"/>
+            <Separator/>
+            <MenuItem Header="{loc:Loc SystemMonitor_Menu_Remove}" Click="RemoveMenu_Click"/>
+        </ContextMenu>
+    </Window.ContextMenu>
     <Grid>
         <controls:SystemMonitorSurface x:Name="Surface"/>
         <Border x:Name="ResizeGrip"
@@ -27,6 +44,7 @@
                 HorizontalAlignment="Right" VerticalAlignment="Bottom"
                 CornerRadius="0,0,6,0"
                 Opacity="0.6"
+                Visibility="Collapsed"
                 Cursor="SizeNWSE"
                 Background="{DynamicResource Theme.Surface.Card}">
             <Path Data="M 5,13 L 13,5 M 9,13 L 13,9"

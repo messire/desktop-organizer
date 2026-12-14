@@ -592,6 +592,36 @@ internal interface INativeApi
     /// <returns><see langword="true"/> when a timer was stopped.</returns>
     bool KillTimer(IntPtr hwnd, IntPtr timerId);
 
+    // ── Display power state (system monitor pause, docs/PLANS/system-monitor-plan.md) ─────────────
+
+    /// <summary>
+    /// Subscribes <paramref name="hwnd"/> to <c>WM_POWERBROADCAST</c>/<c>PBT_POWERSETTINGCHANGE</c> for one power
+    /// setting (<c>RegisterPowerSettingNotification</c> with <c>DEVICE_NOTIFY_WINDOW_HANDLE</c>). The system sends the
+    /// current value once right after a successful registration.
+    /// </summary>
+    /// <param name="hwnd">A window owned by the calling thread.</param>
+    /// <param name="powerSetting">The power setting GUID, e.g. <c>GUID_CONSOLE_DISPLAY_STATE</c>.</param>
+    /// <returns>The <c>HPOWERNOTIFY</c> handle, or <see cref="IntPtr.Zero"/> on failure. Never throws.</returns>
+    IntPtr RegisterPowerSettingNotification(IntPtr hwnd, Guid powerSetting);
+
+    /// <summary>
+    /// Releases a handle returned by <see cref="RegisterPowerSettingNotification"/>
+    /// (<c>UnregisterPowerSettingNotification</c>). Zero is a no-op. Never throws.
+    /// </summary>
+    /// <param name="handle">The <c>HPOWERNOTIFY</c> handle.</param>
+    /// <returns><see langword="true"/> when the registration was released.</returns>
+    bool UnregisterPowerSettingNotification(IntPtr handle);
+
+    /// <summary>
+    /// Reads the <c>POWERBROADCAST_SETTING</c> a <c>PBT_POWERSETTINGCHANGE</c> message points to, when its payload is a
+    /// <c>DWORD</c> (the display-state settings are).
+    /// </summary>
+    /// <param name="lParam">The message's <c>lParam</c>, valid by the contract of <c>PBT_POWERSETTINGCHANGE</c>.</param>
+    /// <param name="powerSetting">The setting the notification is about.</param>
+    /// <param name="value">The <c>DWORD</c> payload.</param>
+    /// <returns><see langword="false"/> for a null pointer or a payload that is not 4 bytes. Never throws.</returns>
+    bool TryReadPowerSettingDword(IntPtr lParam, out Guid powerSetting, out uint value);
+
     // ── System theme and window frame (design system 1.x, phase 6.1, ADR-047 D-2) ────────────────
 
     /// <summary>

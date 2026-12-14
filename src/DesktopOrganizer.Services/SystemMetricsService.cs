@@ -50,13 +50,19 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
         SystemMetricsDemand.LanIp,
     };
 
-    private static readonly TimeSpan DisposeJoinTimeout = TimeSpan.FromSeconds(10);
+    // Dispose runs on the UI thread at shutdown: bounded. The ping sampler is not waited for there (see Shutdown), so the
+    // thread normally ends well within this; if not, it is a background thread and finishes on its own.
+    private static readonly TimeSpan DisposeJoinTimeout = TimeSpan.FromSeconds(1);
+
+    // Deadlines closer than this to "now" are run in the current pass instead of costing a wake-up of their own.
+    private static readonly TimeSpan MergeWindow = TimeSpan.FromMilliseconds(10);
 
     private readonly ISystemMetricsApi _api;
     private readonly IAppLog _log;
     private readonly IWanIpSource _wan;
     private readonly double _periodScale;
     private readonly long _pingReadDelayTicks;
+    private readonly long _mergeWindowTicks;
 
     // _gate guards the lease list, the derived demand, the thread and the wake event's lifetime.
     private readonly object _gate = new();
@@ -88,6 +94,7 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
     private int _wanDirty;
     private long _tickCount;
     private long _samplerFailures;
+    private long _netSequence;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SystemMetricsService"/> class.
@@ -117,6 +124,7 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
         _wan = wan;
         _periodScale = periodScale;
         _pingReadDelayTicks = ToTicks(TimeSpan.FromMilliseconds(PingSampler.TimeoutMs + 100));
+        _mergeWindowTicks = ToTicks(MergeWindow);
     }
 
     /// <summary>Gets the number of passes in which at least one sampler ran (diagnostics/tests).</summary>
@@ -171,8 +179,10 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
     }
 
     /// <summary>
-    /// Stops the sampling thread and disposes every sampler (on that thread). Waits up to 10 s for it (a ping in
-    /// flight can hold the shutdown for ~3 s); live leases become no-ops.
+    /// Stops the sampling thread and disposes every sampler (on that thread). Waits at most ~1 s for it: called on the
+    /// UI thread at shutdown, it must not hold the exit. An in-flight ping is not waited for (its reply buffer and
+    /// event are leaked until the process exits, see <see cref="PingSampler.DisposeWithoutWaiting"/>); live leases
+    /// become no-ops.
     /// </summary>
     public void Dispose()
     {
@@ -356,6 +366,9 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
             host = _pingHost;
         }
 
+        // Every sampler created in this pass shares one base deadline, so their periods stay in phase and they wake the
+        // thread together instead of each a few microseconds apart.
+        var created = Stopwatch.GetTimestamp();
         var effective = demand;
         if ((demand & SystemMetricsDemand.Gpu) != 0)
         {
@@ -390,7 +403,7 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
                 && (effective & SlotKinds[i]) != 0
                 && (_failedCreate & SlotKinds[i]) == 0
                 && !(i == PingSlot && string.Equals(_failedPingHost, host, StringComparison.Ordinal))
-                && TryCreate(i, host))
+                && TryCreate(i, host, created))
             {
                 changed = true;
             }
@@ -429,7 +442,7 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
         return changed;
     }
 
-    private bool TryCreate(int index, string pingHost)
+    private bool TryCreate(int index, string pingHost, long firstDeadline)
     {
         ISystemMetricsSampler sampler;
         try
@@ -460,11 +473,11 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
             return false;
         }
 
-        _slots[index] = new Slot(sampler, ToTicks(sampler.Period), Stopwatch.GetTimestamp());
+        _slots[index] = new Slot(sampler, ToTicks(sampler.Period), firstDeadline);
         return true;
     }
 
-    private void Remove(int index)
+    private void Remove(int index, bool shuttingDown = false)
     {
         var slot = _slots[index];
         _slots[index] = null;
@@ -475,7 +488,14 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
 
         try
         {
-            slot.Sampler.Dispose();
+            if (shuttingDown && slot.Sampler is PingSampler ping)
+            {
+                ping.DisposeWithoutWaiting();
+            }
+            else
+            {
+                slot.Sampler.Dispose();
+            }
         }
         catch (Exception ex)
         {
@@ -504,11 +524,11 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
     private bool SampleDue(long now)
     {
         var sampled = false;
-        var forceProcesses = _slots[GpuSlot] is { } gpu && now >= gpu.NextDue;
+        var forceProcesses = _slots[GpuSlot] is { } gpu && IsDue(gpu, now);
         for (var i = 0; i < SlotCount; i++)
         {
             var slot = _slots[i];
-            if (slot is null || (now < slot.NextDue && !(i == ProcessSlot && forceProcesses)))
+            if (slot is null || (!IsDue(slot, now) && !(i == ProcessSlot && forceProcesses)))
             {
                 continue;
             }
@@ -530,10 +550,16 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
             {
                 _pingReadAt = now + _pingReadDelayTicks;
             }
+            else if (i == NetSlot)
+            {
+                _netSequence++;
+            }
         }
 
         return sampled;
     }
+
+    private bool IsDue(Slot slot, long now) => slot.NextDue - now <= _mergeWindowTicks;
 
     private void ReportFailure(int index, string name, Exception ex)
     {
@@ -604,6 +630,8 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
                 s.SetNet(n.HasValue, n.DownBytesPerSecond, n.UpBytesPerSecond);
             }
 
+            s.NetSequence = _netSequence;
+
             if (_slots[DiskSlot] is { HasSampled: true, Sampler: DiskSampler disk })
             {
                 var count = disk.DriveCount;
@@ -654,7 +682,7 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
     {
         for (var i = SlotCount - 1; i >= 0; i--)
         {
-            Remove(i);
+            Remove(i, shuttingDown: true);
         }
 
         try

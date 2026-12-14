@@ -5,6 +5,7 @@ using DesktopOrganizer.Services.Abstractions.Storage;
 using DesktopOrganizer.Services.Configuration;
 using DesktopOrganizer.UI.Diagnostics;
 using DesktopOrganizer.UI.Lifecycle;
+using DesktopOrganizer.UI.Models;
 using DesktopOrganizer.UI.Services;
 using DesktopOrganizer.UI.State;
 using DesktopOrganizer.UI.Theming;
@@ -224,7 +225,8 @@ public static class DiConfig
                 sp.GetRequiredService<IApplicationStateService>(),
                 sp.GetRequiredService<ISystemMetricsService>(),
                 () => sp.GetRequiredService<SystemMonitorWindow>(),
-                sp.GetRequiredService<ISessionLockNotifier>()));
+                sp.GetRequiredService<ISessionLockNotifier>(),
+                sp.GetRequiredService<IDisplayPowerMonitor>()));
         services.AddSingleton<SystemMonitorSettingsViewModel>();
         services.AddTransient<SystemMonitorWindow>(sp =>
             new SystemMonitorWindow(
@@ -233,6 +235,15 @@ public static class DiConfig
                 sp.GetRequiredService<IMonitorService>(),
                 sp.GetRequiredService<ISystemMetricsService>(),
                 sp.GetRequiredService<ILocalizationService>(),
-                sp.GetRequiredService<ILayoutEditModeService>()));
+                sp.GetRequiredService<ILayoutEditModeService>(),
+                sp.GetRequiredService<IAppSettings>(),
+                sp.GetRequiredService<IConfirmationService>(),
+                () =>
+                {
+                    // Opens the settings window on the System monitor section (the section lives in the singleton VM).
+                    sp.GetRequiredService<MainWindowViewModel>().SelectedSection = SettingsSection.SystemMonitor;
+                    sp.GetRequiredService<IWindowManager>().ShowMainWindow();
+                },
+                () => sp.GetRequiredService<ISystemMonitorManager>().RemoveFromCurrentPage()));
     }
 }

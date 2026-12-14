@@ -23,7 +23,7 @@ internal sealed class SystemMonitorPalette
     private static readonly Color FallbackCaution = Color.FromRgb(0xFC, 0xE1, 0x00);
     private static readonly Color FallbackCritical = Color.FromRgb(0xFF, 0x99, 0xA4);
 
-    private SystemMonitorPalette(Func<string, object?> lookup)
+    private SystemMonitorPalette(Func<string, object?> lookup, bool highContrast)
     {
         Token = lookup(ThemeKeys.TextPrimary);
         var primary = ColorOf(lookup, ThemeKeys.TextPrimary, FallbackPrimary);
@@ -37,14 +37,17 @@ internal sealed class SystemMonitorPalette
         CautionColor = ColorOf(lookup, ThemeKeys.TextCaution, FallbackCaution);
         CriticalColor = ColorOf(lookup, ThemeKeys.TextCritical, FallbackCritical);
 
-        Card = Solid(card, CardOpacity);
+        // High contrast: opaque fills, so nothing shows through the desktop and every edge stays readable.
+        Card = Solid(card, highContrast ? 1 : CardOpacity);
         CardPen = FrozenPen(stroke, 1);
         Primary = Solid(primary, 1);
         Secondary = Solid(secondary, 1);
         Accent = Solid(accent, 1);
+        Success = Solid(SuccessColor, 1);
         Caution = Solid(CautionColor, 1);
         Critical = Solid(CriticalColor, 1);
-        BarTrack = Solid(divider, 0.55);
+        BarTrack = Solid(divider, highContrast ? 1 : 0.55);
+        IconPen = FrozenPen(secondary, 1.2);
         MapFill = Solid(accent, 0.10);
         MapPen = FrozenPen(accent, 0.9, 0.75);
         GraphGuidePen = FrozenPen(divider, 1);
@@ -72,6 +75,12 @@ internal sealed class SystemMonitorPalette
 
     /// <summary>Gets the accent brush (labels of the address block, download graph).</summary>
     public Brush Accent { get; }
+
+    /// <summary>Gets the success brush (low load text).</summary>
+    public Brush Success { get; }
+
+    /// <summary>Gets the pen of the header line-art icons.</summary>
+    public Pen IconPen { get; }
 
     /// <summary>Gets the caution brush (upload graph, medium load text).</summary>
     public Brush Caution { get; }
@@ -117,17 +126,18 @@ internal sealed class SystemMonitorPalette
 
     /// <summary>Builds the palette from <paramref name="lookup"/> (a resource lookup; unresolved keys use neutral fallbacks).</summary>
     /// <param name="lookup">Resource key to resource, or <see langword="null"/> when missing.</param>
+    /// <param name="highContrast">Whether to use opaque fills; <see langword="null"/> reads <see cref="SystemParameters.HighContrast"/>.</param>
     /// <returns>The palette.</returns>
-    public static SystemMonitorPalette Create(Func<string, object?> lookup)
+    public static SystemMonitorPalette Create(Func<string, object?> lookup, bool? highContrast = null)
     {
         ArgumentNullException.ThrowIfNull(lookup);
-        return new SystemMonitorPalette(lookup);
+        return new SystemMonitorPalette(lookup, highContrast ?? SystemParameters.HighContrast);
     }
 
-    /// <summary>The text brush for a 0..1 load: success, caution or critical.</summary>
+    /// <summary>The text brush for a 0..1 load like the reference skin: below 50 % success (green), below 80 % caution (yellow), else critical (red).</summary>
     /// <param name="load">The load.</param>
     /// <returns>A frozen brush.</returns>
-    public Brush LoadBrush(double load) => load >= 0.85 ? Critical : load >= 0.6 ? Caution : Primary;
+    public Brush LoadBrush(double load) => load < 0.5 ? Success : load < 0.8 ? Caution : Critical;
 
     private static Color ColorOf(Func<string, object?> lookup, string key, Color fallback)
         => lookup(key) is SolidColorBrush brush ? brush.Color : fallback;

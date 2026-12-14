@@ -748,6 +748,36 @@ internal sealed partial class NativeApi : INativeApi, IDisposable
     public bool KillTimer(IntPtr hwnd, IntPtr timerId)
         => hwnd != IntPtr.Zero && timerId != IntPtr.Zero && NativeMethods.KillTimerNative(hwnd, timerId);
 
+    // ── Display power state (system monitor pause) ─────────────────────────────────────────────────
+
+    /// <inheritdoc />
+    public IntPtr RegisterPowerSettingNotification(IntPtr hwnd, Guid powerSetting)
+        => hwnd == IntPtr.Zero
+            ? IntPtr.Zero
+            : NativeMethods.RegisterPowerSettingNotificationNative(hwnd, in powerSetting, NativeMethods.DeviceNotifyWindowHandle);
+
+    /// <inheritdoc />
+    public bool UnregisterPowerSettingNotification(IntPtr handle)
+        => handle != IntPtr.Zero && NativeMethods.UnregisterPowerSettingNotificationNative(handle);
+
+    /// <inheritdoc />
+    public bool TryReadPowerSettingDword(IntPtr lParam, out Guid powerSetting, out uint value)
+    {
+        powerSetting = Guid.Empty;
+        value = 0;
+        if (lParam == IntPtr.Zero) return false;
+
+        // POWERBROADCAST_SETTING { GUID PowerSetting; DWORD DataLength; UCHAR Data[1]; } — the system owns the
+        // buffer for the duration of the message; only the fixed header plus a 4-byte payload is read.
+        const int GuidSize = 16;
+        var length = Marshal.ReadInt32(lParam, GuidSize);
+        if (length != sizeof(uint)) return false;
+
+        powerSetting = Marshal.PtrToStructure<Guid>(lParam);
+        value = (uint)Marshal.ReadInt32(lParam, GuidSize + sizeof(uint));
+        return true;
+    }
+
     // ── System theme and window frame (design system 1.x, phase 6.1, ADR-047 D-2) ────────────────
 
     /// <inheritdoc />
@@ -1827,6 +1857,9 @@ internal sealed partial class NativeApi : INativeApi, IDisposable
         public const int ErrorSuccess = 0;
         public const int ErrorInsufficientBuffer = 122;
 
+        // RegisterPowerSettingNotification: DEVICE_NOTIFY_WINDOW_HANDLE (WM_POWERBROADCAST to a window)
+        public const uint DeviceNotifyWindowHandle = 0;
+
         // Shell "Properties" dialog
         public const uint SeeMaskInvokeIdList = 0x0000000C;
         public const uint SeeMaskIdList = 0x00000004;
@@ -2604,6 +2637,13 @@ internal sealed partial class NativeApi : INativeApi, IDisposable
         [LibraryImport("User32.dll", EntryPoint = "KillTimer", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static partial bool KillTimerNative(IntPtr hWnd, IntPtr uIdEvent);
+
+        [LibraryImport("User32.dll", EntryPoint = "RegisterPowerSettingNotification", SetLastError = true)]
+        public static partial IntPtr RegisterPowerSettingNotificationNative(IntPtr hRecipient, in Guid powerSettingGuid, uint flags);
+
+        [LibraryImport("User32.dll", EntryPoint = "UnregisterPowerSettingNotification", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static partial bool UnregisterPowerSettingNotificationNative(IntPtr handle);
 
         // DWM window attributes (design system 1.x, phase 6.1): 4-byte values only (BOOL/enum).
         [LibraryImport("Dwmapi.dll", EntryPoint = "DwmSetWindowAttribute")]

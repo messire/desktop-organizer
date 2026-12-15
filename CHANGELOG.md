@@ -4,6 +4,10 @@ Versions follow SemVer: patch for fixes only, minor for backward-compatible feat
 
 ## [Unreleased]
 
+## [1.2.0-preview.4] — 2026-12-15
+- System monitor widgets have the same frame as panels: corner radius, border, accent line and corner marker, and the hover/drag highlight. The frame no longer gets thinner or thicker with the widget's size.
+- Dragging a monitor widget snaps it like a panel: to the panel grid (grid step and magnet distance from Layout & snapping), to the edges of the other widgets and panels, and it never overlaps them. Hold Alt to move it freely. New setting in Layout & snapping: minimum distance between monitor widgets (default 8 px; widgets only, panels are not affected).
+
 ## [1.2.0-preview.3] — 2026-12-15
 - Each monitor widget (clock, disks, CPU, network, the three top lists, the map card) is its own window that can be moved and resized like a panel; by default they sit where the strip had them.
 - The monitor cards follow the chosen colors like a panel: the light/dark mode picks a light or dark card, the accent tints it, and the load colors, map and graph stay readable on it. Every color can also be set on its own: card background, upload graph, map, location dot and the low/medium/high load scale.

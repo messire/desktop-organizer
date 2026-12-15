@@ -801,6 +801,12 @@
   <data name="Settings_Layout_MagnetDistance_RequiresSnap_Message" xml:space="preserve">
     <value>Требует включённого параметра «Привязка позиции панели к сетке».</value>
   </data>
+  <data name="Settings_Layout_MonitorWidgetGap_Description" xml:space="preserve">
+    <value>Зазор, который виджеты системного монитора держат друг от друга и от панелей при перетаскивании. Виджет пристыковывается ровно на этом расстоянии; с зажатым Alt он двигается свободно. На панели не влияет.</value>
+  </data>
+  <data name="Settings_Layout_MonitorWidgetGap_Header" xml:space="preserve">
+    <value>Минимальное расстояние между виджетами монитора</value>
+  </data>
   <data name="Settings_Layout_NormalModeGestures_Description" xml:space="preserve">
     <value>Какие жесты перемещения и изменения размера панели остаются доступны, когда режим изменения расположения выключен.</value>
   </data>

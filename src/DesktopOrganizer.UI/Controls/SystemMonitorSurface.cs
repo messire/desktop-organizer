@@ -52,6 +52,9 @@ public sealed class SystemMonitorSurface : FrameworkElement
         UseLayoutRounding = false;
     }
 
+    /// <summary>Raised when the colors were resolved anew (theme switch, own appearance changed), for the widget frame around this surface.</summary>
+    internal event Action<SystemMonitorPalette>? PaletteChanged;
+
     /// <summary>Gets or sets how theme resources are resolved; the default reads <see cref="Application.Resources"/>. Tests inject their own.</summary>
     internal Func<string, object?> ResourceLookup { get; set; } = DefaultLookup;
 
@@ -72,6 +75,14 @@ public sealed class SystemMonitorSurface : FrameworkElement
     /// <returns>An interval between about 20 ms and 1.02 s.</returns>
     internal static TimeSpan NextTickInterval(DateTime now)
         => TimeSpan.FromMilliseconds(1000 + TickMarginMs - now.Millisecond);
+
+    /// <summary>The scale from design units to DIP at <paramref name="size"/>.</summary>
+    /// <param name="size">The element's size.</param>
+    /// <returns>The uniform scale, or 0 while there is no size.</returns>
+    internal double ScaleFor(Size size)
+        => size.Width <= 0 || size.Height <= 0 || _designSize.Width <= 0
+            ? 0
+            : Math.Min(size.Width / _designSize.Width, size.Height / _designSize.Height);
 
     /// <summary>Returns how many times the block named <paramref name="block"/> was drawn (0 if it is not shown).</summary>
     /// <param name="block">Canonical block name.</param>
@@ -160,6 +171,15 @@ public sealed class SystemMonitorSurface : FrameworkElement
     protected override Visual GetVisualChild(int index) => _visuals[index];
 
     /// <inheritdoc />
+    protected override void OnRender(DrawingContext drawingContext)
+    {
+        ArgumentNullException.ThrowIfNull(drawingContext);
+
+        // Nothing visible: keeps the gaps between the texts hit-testable (drag, context menu) when no card is drawn.
+        drawingContext.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
+    }
+
+    /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
         => new(
             double.IsInfinity(availableSize.Width) ? _designSize.Width : availableSize.Width,
@@ -237,11 +257,14 @@ public sealed class SystemMonitorSurface : FrameworkElement
             {
                 HasMap = _blockNames.Contains(SystemMonitorBlockNames.Map),
                 ShowWanIp = _showWanIp,
+                DrawsCards = _widgetKey is null,
             };
             foreach (var block in _blocks)
             {
                 block.Invalidate();
             }
+
+            PaletteChanged?.Invoke(palette);
         }
 
         return _context;
@@ -300,12 +323,12 @@ public sealed class SystemMonitorSurface : FrameworkElement
 
     private void ApplyScale(Size size)
     {
-        if (size.Width <= 0 || size.Height <= 0 || _designSize.Width <= 0)
+        var scale = ScaleFor(size);
+        if (scale <= 0)
         {
             return;
         }
 
-        var scale = Math.Min(size.Width / _designSize.Width, size.Height / _designSize.Height);
         var transform = new MatrixTransform(scale, 0, 0, scale, 0, 0);
         transform.Freeze();
         foreach (var block in _blocks)

@@ -25,6 +25,13 @@ internal class AppSettings : IAppSettings
     }
 
     /// <inheritdoc />
+    public int MonitorWidgetGap
+    {
+        get => Properties.Settings.Default.MonitorWidgetGap;
+        set => Properties.Settings.Default.MonitorWidgetGap = value;
+    }
+
+    /// <inheritdoc />
     public bool HasShownMoveHint
     {
         get => Properties.Settings.Default.HasShownMoveHint;

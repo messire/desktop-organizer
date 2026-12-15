@@ -17,6 +17,7 @@ internal sealed class SystemMonitorWidgetGroup : ISystemMonitorView
 {
     private readonly Func<SystemMonitorWindow> _windowFactory;
     private readonly IMonitorService _monitors;
+    private readonly Action<IList<Rect>>? _collectPanels;
     private readonly Dictionary<string, SystemMonitorWindow> _windows = new(StringComparer.Ordinal);
     private bool _presented;
 
@@ -25,10 +26,12 @@ internal sealed class SystemMonitorWidgetGroup : ISystemMonitorView
     /// </summary>
     /// <param name="windowFactory">Creates a NEW monitor window per call.</param>
     /// <param name="monitors">Monitor topology, to place a widget that was never moved.</param>
-    public SystemMonitorWidgetGroup(Func<SystemMonitorWindow> windowFactory, IMonitorService monitors)
+    /// <param name="collectPanels">Fills a list with the visible panels' rectangles (desktop DIP); <see langword="null"/> means none.</param>
+    public SystemMonitorWidgetGroup(Func<SystemMonitorWindow> windowFactory, IMonitorService monitors, Action<IList<Rect>>? collectPanels = null)
     {
         _windowFactory = windowFactory;
         _monitors = monitors;
+        _collectPanels = collectPanels;
     }
 
     /// <inheritdoc />
@@ -107,6 +110,22 @@ internal sealed class SystemMonitorWidgetGroup : ISystemMonitorView
         };
     }
 
+    /// <summary>Fills <paramref name="buffer"/> with what <paramref name="moving"/> keeps its distance from: the panels and the other widgets' cards.</summary>
+    /// <param name="moving">The widget being dragged.</param>
+    /// <param name="buffer">The list to fill (cleared first).</param>
+    internal void CollectObstacles(SystemMonitorWindow moving, List<Rect> buffer)
+    {
+        buffer.Clear();
+        _collectPanels?.Invoke(buffer);
+        foreach (var window in _windows.Values)
+        {
+            if (!ReferenceEquals(window, moving))
+            {
+                buffer.Add(window.CardBounds);
+            }
+        }
+    }
+
     private void Sync(SystemMonitorState state)
     {
         var blocks = SystemMonitorBlockNames.Normalize(state.Blocks);
@@ -133,6 +152,7 @@ internal sealed class SystemMonitorWidgetGroup : ISystemMonitorView
 
             window = _windowFactory();
             window.WidgetKey = widget.Key;
+            window.CollectObstacles = CollectObstacles;
             var key = widget.Key;
             window.GeometryChanged += g => GeometryChanged?.Invoke(key, g);
             window.Initialize(projected);

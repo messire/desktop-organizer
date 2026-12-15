@@ -76,7 +76,7 @@ internal abstract class SystemMonitorBlock
     /// <param name="context">Drawing resources.</param>
     protected void DrawChrome(DrawingContext dc, SystemMonitorDrawContext context)
     {
-        if (Slot.DrawsChrome)
+        if (Slot.DrawsChrome && context.DrawsCards)
         {
             dc.DrawRoundedRectangle(context.Palette.Card, context.Palette.CardPen, Slot.Bounds, 6, 6);
         }

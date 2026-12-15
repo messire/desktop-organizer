@@ -7,6 +7,7 @@ using DesktopOrganizer.UI.Interaction;
 using DesktopOrganizer.UI.Models;
 using DesktopOrganizer.UI.Rendering.Monitor;
 using DesktopOrganizer.UI.Services;
+using DesktopOrganizer.UI.Theming;
 
 namespace DesktopOrganizer.UI.Views;
 
@@ -93,6 +94,8 @@ public partial class SystemMonitorWindow : Window
         _bandKeeper = new DesktopBandKeeper(this, desktopIntegration);
         _bandKeeper.Attach();
 
+        Surface.PaletteChanged += ApplyFrameColors;
+        Surface.SizeChanged += (_, _) => UpdateFrameMargin();
         Surface.MouseLeftButtonDown += OnSurfaceMouseDown;
         Surface.MouseMove += OnSurfaceMouseMove;
         Surface.MouseLeftButtonUp += OnSurfaceMouseUp;
@@ -283,6 +286,32 @@ public partial class SystemMonitorWindow : Window
         Surface.Configure(state.Blocks, state.WanIp, WidgetKey);
         Surface.SetAppearance(state.Appearance);
         Surface.SetLabels(SystemMonitorLabels.FromLocalization(_localization), _localization.CurrentCulture);
+        UpdateFrameMargin();
+    }
+
+    private void ApplyFrameColors(SystemMonitorPalette palette)
+    {
+        PanelTheme.SetAccent(Frame, palette.FrameAccent);
+        PanelTheme.SetText(Frame, palette.Primary);
+        Frame.AccentBrush = palette.FrameAccent;
+        Frame.SurfaceBrush = palette.Card;
+    }
+
+    private void UpdateFrameMargin()
+    {
+        // The card starts one scaled widget margin inside the window; the chrome insets its own surface itself.
+        var card = SystemMonitorLayout.WidgetMargin * Surface.ScaleFor(Surface.RenderSize);
+        Frame.Margin = new Thickness(Math.Max(0, card - PanelMetrics.ChromeOuterInset));
+        ResizeGrip.Margin = new Thickness(0, 0, card, card);
+    }
+
+    private void UpdateFrameState()
+    {
+        Frame.VisualState = InteractionVisualState.Resolve(
+            _resizing ? PanelInteractionState.Resizing : _dragStarted ? PanelInteractionState.Dragging : PanelInteractionState.Idle,
+            IsMouseOver,
+            isTitleEditing: false);
+        Frame.IsLayoutEditing = _layoutEditMode.IsEditing;
     }
 
     private bool IsNativeWindowAlive()
@@ -408,6 +437,7 @@ public partial class SystemMonitorWindow : Window
         var show = Gestures().CanResize
             && (IsMouseOver || _resizing || _layoutEditMode.Mode == LayoutInteractionMode.EditLayout);
         ResizeGrip.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        UpdateFrameState();
     }
 
     private void OnSurfaceMouseDown(object sender, MouseButtonEventArgs e)
@@ -446,6 +476,7 @@ public partial class SystemMonitorWindow : Window
             }
 
             _dragStarted = true;
+            UpdateFrameState();
         }
 
         var topLeft = DragPositionCalculator.ResolveDesktopTopLeft(
@@ -474,6 +505,7 @@ public partial class SystemMonitorWindow : Window
         _gestureStart = e.GetPosition(ResizeGrip);
         _gestureOrigin = _desktopBounds;
         ResizeGrip.CaptureMouse();
+        UpdateFrameState();
         e.Handled = true;
     }
 

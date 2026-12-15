@@ -39,6 +39,9 @@ internal static class SystemMonitorLayout
     /// <summary>The widget key of the map, address and ping card (the three share one card).</summary>
     public const string InfoWidget = "info";
 
+    /// <summary>The empty margin around a widget's card in its own window, in design units (half the gap between cards).</summary>
+    public const double WidgetMargin = Gap / 2;
+
     private const double Pad = 8;
     private const double Gap = 8;
     private const double LeftColumnWidth = 262;
@@ -51,7 +54,6 @@ internal static class SystemMonitorLayout
     private const double ClockHeight = 84;
     private const double TopRowHeight = 160;
     private const double TextPad = 12;
-    private const double WidgetMargin = Gap / 2;
     private const double MapTextWidth = 215;
 
     /// <summary>The widget a block belongs to: the map, address and ping blocks share <see cref="InfoWidget"/>, every other block is its own.</summary>

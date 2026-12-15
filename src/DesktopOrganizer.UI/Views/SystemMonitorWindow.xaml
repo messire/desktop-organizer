@@ -38,11 +38,16 @@
         </ContextMenu>
     </Window.ContextMenu>
     <Grid>
+        <!-- The fence panel's own chrome as the widget's frame (same radius, strokes, glow and accent marker, not
+             scaled with the widget). Colors, states and the margin are set in code-behind. -->
+        <controls:PanelChrome x:Name="Frame"
+                              IsHitTestVisible="False"
+                              Focusable="False"/>
         <controls:SystemMonitorSurface x:Name="Surface"/>
         <Border x:Name="ResizeGrip"
                 Width="16" Height="16"
                 HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                CornerRadius="0,0,6,0"
+                CornerRadius="0,0,8,0"
                 Opacity="0.6"
                 Visibility="Collapsed"
                 Cursor="SizeNWSE"

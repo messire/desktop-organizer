@@ -65,6 +65,8 @@ internal sealed class SystemMonitorPalette
             card = SurfaceComposer.Mix(card, accent, SurfaceComposer.AmbientAccentRatio);
         }
 
+        FrameAccent = Solid(accent, 1);
+
         // An accent close to the card (the graphite preset) would hide the map, the graph and the labels.
         if ((hasCustomAccent || hasCustomText)
             && ContrastCalculator.ContrastRatio(accent, card) < ContrastCalculator.MinimumIconContrast)
@@ -132,6 +134,9 @@ internal sealed class SystemMonitorPalette
 
     /// <summary>Gets the accent brush (labels of the address block, download graph).</summary>
     public Brush Accent { get; }
+
+    /// <summary>Gets the accent of the widget frame: the chosen one as is, like a panel's, even where <see cref="Accent"/> had to change for contrast.</summary>
+    public Brush FrameAccent { get; }
 
     /// <summary>Gets the success brush (low load text).</summary>
     public Brush Success { get; }

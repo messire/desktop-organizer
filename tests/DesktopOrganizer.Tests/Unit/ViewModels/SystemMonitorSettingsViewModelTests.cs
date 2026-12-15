@@ -130,7 +130,7 @@ public class SystemMonitorSettingsViewModelTests
         pages.SetupGet(p => p.CurrentPage).Returns("page-1");
         pages.Setup(p => p.GetPageName("page-1")).Returns("Page 1");
         var confirmation = new Mock<IConfirmationService>();
-        var vm = new SystemMonitorSettingsViewModel(manager.Object, TestLocalization.English, pages.Object, confirmation.Object);
+        var vm = new SystemMonitorSettingsViewModel(manager.Object, TestLocalization.English, pages.Object, confirmation.Object, Mock.Of<IColorPickerService>());
         return (vm, manager, confirmation);
     }
 }

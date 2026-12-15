@@ -75,7 +75,7 @@
                                 Description="{loc:Loc Settings_SystemMonitor_WanIp_Description}">
             <controls:SettingsCard.ActionContent>
                 <CheckBox VerticalAlignment="Center"
-                          IsEnabled="{Binding SystemMonitor.IsIpEnabled}"
+                          IsEnabled="{Binding SystemMonitor.IsWanUsable}"
                           Style="{StaticResource Theme.ToggleSwitch}"
                           AutomationProperties.Name="{loc:Loc Settings_SystemMonitor_WanIp_Header}"
                           IsChecked="{Binding SystemMonitor.WanIp, Mode=TwoWay}"/>
@@ -83,5 +83,30 @@
             <TextBlock Text="{loc:Loc Settings_SystemMonitor_WanIp_Privacy}"
                        Style="{StaticResource Settings.CardDescription}"/>
         </controls:SettingsCard>
+
+        <!-- Appearance: the same color editor as a panel's (accent preset/custom, mode, text color, reset), plus the
+             card opacity. Saved per page in systemMonitor.appearance (schema revision 2). -->
+        <TextBlock Text="{loc:Loc Settings_SystemMonitor_Appearance_Header}" Style="{StaticResource Settings.GroupHeader}"/>
+        <StackPanel IsEnabled="{Binding SystemMonitor.HasMonitor}">
+            <controls:PanelColorEditor DataContext="{Binding SystemMonitor.Colors}"/>
+            <controls:SettingsCard Header="{loc:Loc Common_SurfaceOpacity_Header}">
+                <controls:SettingsCard.ActionContent>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Slider Width="140" VerticalAlignment="Center" Minimum="0.2" Maximum="1"
+                                SmallChange="0.05" LargeChange="0.1"
+                                AutomationProperties.Name="{loc:Loc Common_SurfaceOpacity_Header}"
+                                Value="{Binding SystemMonitor.SurfaceOpacity, Mode=TwoWay}"/>
+                        <TextBlock Width="40" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right">
+                            <TextBlock.Text>
+                                <MultiBinding StringFormat="{}{0:P0}">
+                                    <Binding Path="SystemMonitor.SurfaceOpacity"/>
+                                    <loc:CultureBinding/>
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </StackPanel>
+                </controls:SettingsCard.ActionContent>
+            </controls:SettingsCard>
+        </StackPanel>
     </StackPanel>
 </UserControl>

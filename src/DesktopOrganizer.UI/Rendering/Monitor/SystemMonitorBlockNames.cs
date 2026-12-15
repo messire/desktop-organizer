@@ -100,6 +100,9 @@ internal static class SystemMonitorBlockNames
                 TopGpu => SystemMetricsDemand.Gpu,
                 Ip => SystemMetricsDemand.LanIp | (wanIp ? SystemMetricsDemand.WanIp : SystemMetricsDemand.None),
                 Ping => SystemMetricsDemand.Ping,
+
+                // The map's "you are here" dot comes with the WAN lookup, so it is requested only when that is enabled.
+                Map => wanIp ? SystemMetricsDemand.WanIp : SystemMetricsDemand.None,
                 _ => SystemMetricsDemand.None,
             };
         }

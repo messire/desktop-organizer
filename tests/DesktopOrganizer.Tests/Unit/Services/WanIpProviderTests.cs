@@ -1,5 +1,6 @@
 using System.Net.Http;
 using DesktopOrganizer.Services;
+using DesktopOrganizer.Services.Abstractions;
 
 namespace DesktopOrganizer.Tests.Unit.Services;
 
@@ -12,13 +13,55 @@ public class WanIpProviderTests
 {
     private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
 
-    /// <summary>The endpoint is the agreed HTTPS plain-text service.</summary>
+    /// <summary>The endpoint is the agreed HTTPS service that answers with the address and its coordinates.</summary>
     [Fact]
-    public void Endpoint_IsHttpsIpify()
+    public void Endpoint_IsHttpsGeoJs()
     {
-        Assert.Equal("https://api.ipify.org", WanIpProvider.Endpoint);
+        Assert.Equal("https://get.geojs.io/v1/ip/geo.json", WanIpProvider.Endpoint);
         Assert.Equal(TimeSpan.FromMinutes(15), WanIpProvider.RefreshInterval);
         Assert.Equal(TimeSpan.FromSeconds(5), WanIpProvider.RequestTimeout);
+    }
+
+    /// <summary>The JSON answer yields the canonical address and, when both coordinates are valid, the position (numbers or numeric strings).</summary>
+    [Fact]
+    public void TryParseLookup_AddressAndCoordinates()
+    {
+        var withStrings = WanIpProvider.TryParseLookup("{\"ip\":\" 203.0.113.7 \",\"latitude\":\"44.8125\",\"longitude\":\"20.4612\",\"city\":\"Belgrade\"}");
+        var withNumbers = WanIpProvider.TryParseLookup("{\"ip\":\"2001:db8::1\",\"latitude\":-33.86,\"longitude\":151.2}");
+
+        Assert.Equal("203.0.113.7", withStrings!.Address);
+        Assert.Equal(new GeoPoint(44.8125, 20.4612), withStrings.Location);
+        Assert.Equal("2001:db8::1", withNumbers!.Address);
+        Assert.Equal(new GeoPoint(-33.86, 151.2), withNumbers.Location);
+    }
+
+    /// <summary>A missing or out-of-range coordinate drops only the position; a bad address or body drops the answer.</summary>
+    [Fact]
+    public void TryParseLookup_InvalidParts()
+    {
+        Assert.Null(WanIpProvider.TryParseLookup("{\"ip\":\"1.2.3.4\",\"latitude\":\"95\",\"longitude\":\"10\"}")!.Location);
+        Assert.Null(WanIpProvider.TryParseLookup("{\"ip\":\"1.2.3.4\",\"latitude\":\"nil\"}")!.Location);
+        Assert.Null(WanIpProvider.TryParseLookup("{\"ip\":\"localhost\",\"latitude\":1,\"longitude\":1}"));
+        Assert.Null(WanIpProvider.TryParseLookup("<html>captive portal</html>"));
+        Assert.Null(WanIpProvider.TryParseLookup("[1,2]"));
+        Assert.Null(WanIpProvider.TryParseLookup(null));
+    }
+
+    /// <summary>A lookup that reports a position publishes it together with the address.</summary>
+    [Fact]
+    public void Start_PublishesLocation()
+    {
+        using var sut = new WanIpProvider(
+            _ => Task.FromResult<WanLookup?>(new WanLookup("203.0.113.7", new GeoPoint(10, 20))),
+            TimeSpan.FromMilliseconds(10),
+            TimeSpan.FromMilliseconds(10));
+
+        sut.Start(() => { });
+
+        Assert.True(SpinWait.SpinUntil(() => sut.Latest is not null, WaitLimit));
+        Assert.Equal(new GeoPoint(10, 20), sut.Location);
+        sut.Stop();
+        Assert.Null(sut.Location);
     }
 
     /// <summary>Only real IPv4/IPv6 literals pass validation; they are returned trimmed and canonical.</summary>

@@ -1305,7 +1305,7 @@ Rainmeter-подобный монитор (часы, диски, CPU по ядр
 - [x] **P1 — нативка и сэмплеры.** `ISystemMetricsApi`/`SystemMetricsApi` + `Tools/SystemMetrics/*Sampler` (CPU по ядрам,
       процессы, GPU PDH, сеть, диски, ping, LAN IP); без WMI/`PerformanceCounter`/`Process.GetProcesses`. ADR-051 D-1, D-2.
 - [x] **P2 — сервис.** `SystemMetricsService` (demand-lease, спящий поток, double-buffer снапшот, без `Dispatcher`-постинга),
-      `WanIpProvider` (`api.ipify.org`, выкл. по умолчанию), `IDisplayPowerMonitor`. ADR-051 D-3, D-4, D-7.
+      `WanIpProvider` (`get.geojs.io`: IP + координаты, выкл. по умолчанию), `IDisplayPowerMonitor`. ADR-051 D-3, D-4, D-7.
 - [x] **P3 — persistence ревизии 1.** `SystemMonitorStateDto` + `PageStateDto.SystemMonitor`, `CurrentSchemaRevision = 1`, golden
       `v7-r1-full.json`, миграции нет. ADR-051 D-9; поправка ADR-024.
 - [x] **P4 — UI.** `SystemMonitorWindow` (не `ChildWindow`), `SystemMonitorManager` (пауза: страница/блокировка/дисплей),

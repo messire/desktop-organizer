@@ -8,7 +8,8 @@
 /// <param name="DrawsChrome">Whether this block draws the card background (blocks sharing a card: only one does).</param>
 /// <param name="TextOrigin">Top-left of the block's text lines (used by the address/ping blocks).</param>
 /// <param name="TextRight">Right edge the block's text lines may reach (the card's right edge minus its padding).</param>
-internal sealed record SystemMonitorSlot(string Name, Rect Bounds, bool DrawsChrome, Point TextOrigin, double TextRight = 0);
+/// <param name="Content">The part of the card the block's graphic may use (the map: left of the address/ping column); empty means the whole card.</param>
+internal sealed record SystemMonitorSlot(string Name, Rect Bounds, bool DrawsChrome, Point TextOrigin, double TextRight = 0, Rect Content = default);
 
 /// <summary>The computed arrangement of the enabled blocks.</summary>
 /// <param name="Slots">One slot per enabled block, in drawing order.</param>
@@ -18,7 +19,7 @@ internal sealed record SystemMonitorLayoutPlan(IReadOnlyList<SystemMonitorSlot> 
 /// <summary>
 /// Arranges the monitor as a horizontal strip like the reference skin: clock and disks stacked left of the per-core
 /// bars with the network graph under them (one cluster), then the three top lists, then the world map card with the
-/// address and ping lines on top. Blocks keep the persisted order; a cluster sits where its first member is, the
+/// address and ping lines in a column to the right of the map (never over it). Blocks keep the persisted order; a cluster sits where its first member is, the
 /// map/address/ping group where its first member is.
 /// </summary>
 internal static class SystemMonitorLayout
@@ -36,6 +37,7 @@ internal static class SystemMonitorLayout
     private const double NetOnlyWidth = 340;
     private const double ListWidth = 164;
     private const double MapCardWidth = 440;
+    private const double MapAreaWidth = 400;
     private const double TextCardWidth = 210;
     private const double ClockHeight = 84;
     private const double TopRowHeight = 160;
@@ -131,7 +133,8 @@ internal static class SystemMonitorLayout
 
         var ipLines = hasIp ? (showWanIp ? 2 : 1) : 0;
         var pingLines = hasPing ? 2 : 0;
-        var width = hasMap ? MapCardWidth : TextCardWidth;
+        var hasText = hasIp || hasPing;
+        var width = hasMap ? (hasText ? MapAreaWidth + MapTextWidth : MapCardWidth) : TextCardWidth;
         var height = hasMap ? innerHeight : (2 * TextPad) + ((ipLines + pingLines) * LineHeight);
         var card = new Rect(x, Pad, width, height);
         var textX = hasMap ? card.Right - MapTextWidth : card.Left + TextPad;
@@ -140,7 +143,8 @@ internal static class SystemMonitorLayout
 
         if (hasMap)
         {
-            slots.Add(new SystemMonitorSlot(SystemMonitorBlockNames.Map, card, true, default));
+            var mapArea = hasText ? new Rect(card.Left, card.Top, MapAreaWidth, card.Height) : card;
+            slots.Add(new SystemMonitorSlot(SystemMonitorBlockNames.Map, card, true, default, 0, mapArea));
         }
 
         if (hasIp)

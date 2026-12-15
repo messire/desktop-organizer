@@ -1,34 +1,147 @@
 ﻿using System.Windows.Media;
+using System.Windows.Media.Animation;
 using DesktopOrganizer.Services.Abstractions;
 
 namespace DesktopOrganizer.UI.Rendering.Monitor;
 
-/// <summary>The world map card: drawn once (and again only after a theme or DPI change).</summary>
+/// <summary>
+/// The world map card, with a pulsing "you are here" dot at the approximate position of the WAN address (when the WAN
+/// lookup is on and reported one). The map redraws only when the position, theme or DPI changes; the pulse is a
+/// render-side animation at <see cref="PulseFrameRate"/> frames per second that runs only while the surface is
+/// started (see <see cref="SetAnimating"/>).
+/// </summary>
 internal sealed class MapBlock(SystemMonitorSlot slot) : SystemMonitorBlock(slot)
 {
+    /// <summary>Frames per second of the pulse: smooth enough for a slow ring, far below the 60 Hz default.</summary>
+    public const int PulseFrameRate = 12;
+
+    private const double DotRadius = 3;
+    private const double PulseMaxRadius = 13;
+    private static readonly Duration PulseDuration = new(TimeSpan.FromSeconds(1.8));
+
+    private bool _hasLocation;
+    private GeoPoint _location;
+    private bool _animating = true;
+    private AnimationClock? _radiusClock;
+    private AnimationClock? _opacityClock;
+
+    /// <summary>Gets a value indicating whether the dot is drawn (a position is known).</summary>
+    internal bool HasDot => _hasLocation;
+
+    /// <summary>Gets the dot's centre in design units, or <see langword="null"/> when no position is known or the map asset is missing.</summary>
+    internal Point? DotCenter { get; private set; }
+
+    /// <summary>Maps a position to map units of <see cref="WorldMapGeometry"/> (equirectangular, 84°N to 58°S; outside latitudes clamp to the edge).</summary>
+    /// <param name="location">The position.</param>
+    /// <returns>The point in map units.</returns>
+    public static Point Project(GeoPoint location)
+    {
+        var x = (Math.Clamp(location.Longitude, -180, 180) + 180) * 5;
+        var y = (84 - Math.Clamp(location.Latitude, -58, 84)) * 5;
+        return new Point(x, y);
+    }
+
+    /// <summary>Starts (resumes) or pauses the pulse; paused while the surface is stopped so no frame is rendered for it.</summary>
+    /// <param name="animating">Whether the pulse should run.</param>
+    public void SetAnimating(bool animating)
+    {
+        _animating = animating;
+        foreach (var clock in new[] { _radiusClock, _opacityClock })
+        {
+            if (clock?.Controller is not { } controller)
+            {
+                continue;
+            }
+
+            if (animating)
+            {
+                controller.Resume();
+            }
+            else
+            {
+                controller.Pause();
+            }
+        }
+    }
+
+    /// <summary>Stops and drops the pulse clocks (the block is being replaced or has nothing to pulse).</summary>
+    internal void StopPulse()
+    {
+        _radiusClock?.Controller?.Stop();
+        _opacityClock?.Controller?.Stop();
+        _radiusClock = null;
+        _opacityClock = null;
+    }
+
     /// <inheritdoc />
-    protected override bool Observe(SystemMetricsSnapshot snapshot, DateTime now, bool snapshotChanged, SystemMonitorDrawContext context) => false;
+    protected override bool Observe(SystemMetricsSnapshot snapshot, DateTime now, bool snapshotChanged, SystemMonitorDrawContext context)
+    {
+        var has = snapshot.HasLocation;
+        var location = has ? snapshot.Location : default;
+        if (has == _hasLocation && location == _location)
+        {
+            return false;
+        }
+
+        _hasLocation = has;
+        _location = location;
+        return true;
+    }
 
     /// <inheritdoc />
     protected override void Draw(DrawingContext dc, SystemMonitorDrawContext context)
     {
         DrawChrome(dc, context);
+        DotCenter = null;
         var land = WorldMapGeometry.Land;
         if (land is null)
         {
+            StopPulse();
             return;
         }
 
-        var bounds = Slot.Bounds;
-        var scale = Math.Min((bounds.Width - 16) / WorldMapGeometry.Width, (bounds.Height - 16) / WorldMapGeometry.Height);
-        var x = bounds.X + ((bounds.Width - (WorldMapGeometry.Width * scale)) / 2);
-        var y = bounds.Y + ((bounds.Height - (WorldMapGeometry.Height * scale)) / 2);
+        var area = Slot.Content.Width > 0 && Slot.Content.Height > 0 ? Slot.Content : Slot.Bounds;
+        var scale = Math.Min((area.Width - 16) / WorldMapGeometry.Width, (area.Height - 16) / WorldMapGeometry.Height);
+        var x = area.X + ((area.Width - (WorldMapGeometry.Width * scale)) / 2);
+        var y = area.Y + ((area.Height - (WorldMapGeometry.Height * scale)) / 2);
 
         // The outline is specified in map units so it keeps a hairline weight after scaling.
         var pen = new Pen(context.Palette.MapPen.Brush, 1.0 / scale) { LineJoin = PenLineJoin.Round };
         dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, x, y));
         dc.DrawGeometry(context.Palette.MapFill, pen, land);
         dc.Pop();
+
+        if (!_hasLocation)
+        {
+            StopPulse();
+            return;
+        }
+
+        var projected = Project(_location);
+        var center = new Point(x + (projected.X * scale), y + (projected.Y * scale));
+        DotCenter = center;
+        EnsurePulse();
+        var brush = context.Palette.Dot;
+        dc.PushOpacity(0.7, _opacityClock);
+        dc.DrawEllipse(brush, null, center, null, DotRadius, _radiusClock, DotRadius, _radiusClock);
+        dc.Pop();
+        dc.DrawEllipse(brush, null, center, DotRadius, DotRadius);
+    }
+
+    private void EnsurePulse()
+    {
+        if (_radiusClock is not null)
+        {
+            return;
+        }
+
+        var radius = new DoubleAnimation(DotRadius, PulseMaxRadius, PulseDuration) { RepeatBehavior = RepeatBehavior.Forever };
+        var opacity = new DoubleAnimation(0.7, 0, PulseDuration) { RepeatBehavior = RepeatBehavior.Forever };
+        Timeline.SetDesiredFrameRate(radius, PulseFrameRate);
+        Timeline.SetDesiredFrameRate(opacity, PulseFrameRate);
+        _radiusClock = radius.CreateClock();
+        _opacityClock = opacity.CreateClock();
+        SetAnimating(_animating);
     }
 }
 

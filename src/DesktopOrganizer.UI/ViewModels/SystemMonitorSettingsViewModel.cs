@@ -9,12 +9,13 @@ using DesktopOrganizer.UI.Localization;
 using DesktopOrganizer.UI.Models;
 using DesktopOrganizer.UI.Rendering.Monitor;
 using DesktopOrganizer.UI.Services;
+using DesktopOrganizer.UI.Theming;
 
 namespace DesktopOrganizer.UI.ViewModels;
 
 /// <summary>
 /// Backs the "System monitor" settings section: add/remove the monitor of the active page and customize it (block
-/// checkboxes, ping host, WAN-IP toggle). Every edit goes through <see cref="ISystemMonitorManager.Update"/>, which
+/// checkboxes, ping host, WAN-IP toggle, colors and card opacity). Every edit goes through <see cref="ISystemMonitorManager.Update"/>, which
 /// persists it on the page and re-applies it to the live window.
 /// </summary>
 public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
@@ -29,6 +30,7 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
     private string _pingHost = SystemMonitorState.DefaultPingHost;
     private bool _wanIp;
     private bool _hasMonitor;
+    private SystemMonitorAppearance _appearance = SystemMonitorAppearance.Theme;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SystemMonitorSettingsViewModel"/> class.
@@ -37,11 +39,13 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
     /// <param name="localization">Resolves the block names.</param>
     /// <param name="pageManager">Names the active page in the section description.</param>
     /// <param name="confirmation">Asks before the monitor is removed.</param>
+    /// <param name="colorPicker">Shows the "Custom…" color dialog of the color editor.</param>
     public SystemMonitorSettingsViewModel(
         ISystemMonitorManager manager,
         ILocalizationService localization,
         IPageManager pageManager,
-        IConfirmationService confirmation)
+        IConfirmationService confirmation,
+        IColorPickerService colorPicker)
     {
         _manager = manager;
         _localization = localization;
@@ -50,6 +54,15 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
         Blocks = [.. SystemMonitorBlockNames.All.Select(name => new SystemMonitorBlockOption(name, LabelOf(name), false, OnBlockToggled))];
         AddCommand = new RelayCommand(_manager.AddToCurrentPage, () => !_hasMonitor);
         RemoveCommand = new RelayCommand(RemoveWithConfirmation, () => _hasMonitor);
+        Colors = new PanelColorEditorViewModel(
+            colorPicker,
+            () => _appearance.AccentColor ?? PanelColorPresets.Default.AccentHex,
+            accent => UpdateAppearance(a => a with { AccentColor = accent }),
+            () => _appearance.TextColor ?? PanelColorPresets.Default.DarkModeTextHex,
+            text => UpdateAppearance(a => a with { TextColor = text }),
+            (accent, text) => UpdateAppearance(a => a with { AccentColor = accent, TextColor = text }),
+            () => UpdateAppearance(a => a with { AccentColor = null, TextColor = null, SurfaceOpacity = null }),
+            "Settings_SystemMonitor_ResetAppearance_Description");
 
         _manager.Changed += OnManagerChanged;
         _localization.CultureChanged += OnCultureChanged;
@@ -58,6 +71,28 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
 
     /// <inheritdoc />
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Gets the color editor (accent and text color, shared with the panel settings).</summary>
+    public PanelColorEditorViewModel Colors { get; }
+
+    /// <summary>Gets or sets the card opacity (0.2–1); the theme default until changed.</summary>
+    public double SurfaceOpacity
+    {
+        get => _appearance.EffectiveSurfaceOpacity();
+        set
+        {
+            var clamped = double.IsFinite(value) ? Math.Clamp(value, SystemMonitorAppearance.MinSurfaceOpacity, 1) : SystemMonitorAppearance.DefaultSurfaceOpacity;
+            if (Math.Abs(clamped - SurfaceOpacity) < 0.001)
+            {
+                return;
+            }
+
+            UpdateAppearance(a => a with { SurfaceOpacity = Math.Round(clamped, 2) });
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the WAN lookup has a block to show it in (the address line or the map dot).</summary>
+    public bool IsWanUsable => IsIpEnabled || Blocks.Any(b => b.IsEnabled && b.Name == SystemMonitorBlockNames.Map);
 
     /// <summary>Gets the block checkboxes, in default order.</summary>
     public ObservableCollection<SystemMonitorBlockOption> Blocks { get; }
@@ -269,6 +304,7 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
 
             _pingHost = state?.PingHost ?? SystemMonitorState.DefaultPingHost;
             _wanIp = state?.WanIp ?? false;
+            _appearance = state?.Appearance ?? SystemMonitorAppearance.Theme;
             var onlyOne = Blocks.Count(b => b.IsEnabled) == 1;
             foreach (var option in Blocks)
             {
@@ -279,6 +315,9 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
             Raise(nameof(WanIp));
             Raise(nameof(IsPingEnabled));
             Raise(nameof(IsIpEnabled));
+            Raise(nameof(IsWanUsable));
+            Raise(nameof(SurfaceOpacity));
+            Colors.Refresh();
             Raise(nameof(OnPageDescription));
             if (hadMonitor != _hasMonitor)
             {
@@ -291,6 +330,22 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
         finally
         {
             _syncing = false;
+        }
+    }
+
+    private void UpdateAppearance(Func<SystemMonitorAppearance, SystemMonitorAppearance> change)
+    {
+        var next = change(_appearance);
+        if (next == _appearance)
+        {
+            return;
+        }
+
+        _appearance = next;
+        Raise(nameof(SurfaceOpacity));
+        if (!_syncing && _hasMonitor)
+        {
+            _manager.Update(state => state with { Appearance = change(state.Appearance) });
         }
     }
 

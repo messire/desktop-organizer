@@ -1,3 +1,5 @@
+using DesktopOrganizer.Services.Abstractions;
+
 namespace DesktopOrganizer.Services.Interfaces;
 
 /// <summary>
@@ -9,6 +11,9 @@ internal interface IWanIpSource : IDisposable
 {
     /// <summary>Gets the latest validated address text, or <see langword="null"/> while unknown.</summary>
     string? Latest { get; }
+
+    /// <summary>Gets the approximate position of <see cref="Latest"/> reported with it, or <see langword="null"/> while unknown.</summary>
+    GeoPoint? Location { get; }
 
     /// <summary>Starts the periodic lookup (idempotent). Returns immediately.</summary>
     /// <param name="onChanged">Called, on any thread, when <see cref="Latest"/> changed. Must not throw.</param>

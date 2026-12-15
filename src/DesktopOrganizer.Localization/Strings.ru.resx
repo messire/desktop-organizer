@@ -1226,14 +1226,20 @@
   <data name="Settings_SystemMonitor_PingHost_Description" xml:space="preserve">
     <value>Имя хоста или IPv4-адрес. На этот хост каждые 5 секунд отправляется ICMP-ping.</value>
   </data>
+  <data name="Settings_SystemMonitor_Appearance_Header" xml:space="preserve">
+    <value>Внешний вид</value>
+  </data>
+  <data name="Settings_SystemMonitor_ResetAppearance_Description" xml:space="preserve">
+    <value>Вернуть цвета и прозрачность монитора к теме приложения.</value>
+  </data>
   <data name="Settings_SystemMonitor_WanIp_Header" xml:space="preserve">
-    <value>Показывать внешний IP</value>
+    <value>Показывать внешний IP и место</value>
   </data>
   <data name="Settings_SystemMonitor_WanIp_Description" xml:space="preserve">
-    <value>Узнаёт ваш публичный адрес раз в 15 минут.</value>
+    <value>Узнаёт ваш публичный адрес раз в 15 минут и отмечает его на карте.</value>
   </data>
   <data name="Settings_SystemMonitor_WanIp_Privacy" xml:space="preserve">
-    <value>По умолчанию выключено. Раз в 15 мин запрашивает ваш публичный IP у api.ipify.org, больше ничего.</value>
+    <value>Выключено по умолчанию. Раз в 15 мин узнаёт у get.geojs.io ваш публичный IP и примерное место.</value>
   </data>
   <data name="SystemMonitor_Window_Title" xml:space="preserve">
     <value>Системный монитор</value>

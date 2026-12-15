@@ -6,6 +6,8 @@ Versions follow SemVer: patch for fixes only, minor for backward-compatible feat
 
 ## [1.2.0-preview.2] — 2026-12-15
 - Fixed: installing an update while the app was running closed the app and then silently aborted, leaving the old version in place. The installer now waits for the app to exit correctly.
+- System monitor, after feedback on preview.1: the network graph breaks under the rate labels; the map no longer sits under the address/ping text; with "Show WAN IP and location" on, a pulsing dot marks your approximate location on the map (the lookup moved from api.ipify.org to get.geojs.io, still one request every 15 min and off by default).
+- The monitor has its own appearance settings like a panel: accent and text color and card opacity. Stored as additive schema revision 2 (`pages.items[].systemMonitor.appearance`, no migration); a preview.1 build opens the file and keeps them.
 
 ## [1.2.0-preview.1] — 2026-12-15
 - Added a system monitor on the desktop (one per page): clock, disks, per-core CPU, network graph, top-10 processes by CPU/GPU/RAM, LAN/WAN IP, ping and a world map. It costs a fraction of a percent of CPU, sleeps when its page is inactive, the session is locked or the display is off, and is configured in the Settings window. The WAN IP lookup (api.ipify.org) is off by default; the ping host is configurable (default 1.1.1.1).

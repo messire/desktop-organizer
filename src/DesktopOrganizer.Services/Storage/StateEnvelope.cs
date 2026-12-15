@@ -49,8 +49,12 @@ internal static class StateEnvelope
     /// Revision 1 adds exactly one optional key, <c>pages.items[].systemMonitor</c> (system-monitor panel,
     /// docs/PLANS/system-monitor-plan.md §1.2); a revision-0 build keeps it in <c>PageStateDto.Extras</c>.
     /// </para>
+    /// <para>
+    /// Revision 2 adds exactly one optional key, <c>pages.items[].systemMonitor.appearance</c> (the monitor's own accent,
+    /// text color and card opacity, ADR-051); a revision-1 build keeps it in <c>SystemMonitorStateDto.Extras</c>.
+    /// </para>
     /// </summary>
-    public const int CurrentSchemaRevision = 1;
+    public const int CurrentSchemaRevision = 2;
 
     /// <summary>
     /// The synthetic schema version legacy <c>user.config</c> data is treated as being "at" once

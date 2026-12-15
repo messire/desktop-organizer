@@ -1,13 +1,15 @@
 ﻿using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Text.Json;
+using DesktopOrganizer.Services.Abstractions;
 
 namespace DesktopOrganizer.Services;
 
 /// <summary>
 /// WAN IP lookup for the system monitor (docs/PLANS/system-monitor-plan.md §1.1): one HTTPS GET of
-/// <see cref="Endpoint"/> (plain-text body) every <see cref="RefreshInterval"/> while it is running, and nothing
-/// at all otherwise. Runs as an async loop on the thread pool, never on the metrics sampling thread, so allocation
+/// <see cref="Endpoint"/> (a small JSON object with the address and its approximate coordinates, for the map's
+/// "you are here" dot) every <see cref="RefreshInterval"/> while it is running, and nothing at all otherwise. Runs as an async loop on the thread pool, never on the metrics sampling thread, so allocation
 /// is fine here. The answer must parse as an IP address; any failure keeps the previous value (or none).
 /// </summary>
 /// <remarks>
@@ -17,21 +19,21 @@ namespace DesktopOrganizer.Services;
 /// </remarks>
 internal sealed class WanIpProvider : IWanIpSource
 {
-    /// <summary>The lookup endpoint (HTTPS, plain-text answer).</summary>
-    public const string Endpoint = "https://api.ipify.org";
+    /// <summary>The lookup endpoint (HTTPS, JSON answer with <c>ip</c>, <c>latitude</c>, <c>longitude</c>; free, no key).</summary>
+    public const string Endpoint = "https://get.geojs.io/v1/ip/geo.json";
 
     private const int MaxResponseLength = 64;
 
-    private const int MaxResponseBufferBytes = 1024;
+    private const int MaxResponseBufferBytes = 8 * 1024;
 
     private static readonly HttpClient Client = CreateClient();
 
-    private readonly Func<CancellationToken, Task<string?>> _fetch;
+    private readonly Func<CancellationToken, Task<WanLookup?>> _fetch;
     private readonly TimeSpan _refreshInterval;
     private readonly TimeSpan _retryInterval;
     private readonly object _gate = new();
     private CancellationTokenSource? _cts;
-    private string? _latest;
+    private WanLookup? _latest;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="WanIpProvider"/> class that queries <see cref="Endpoint"/>.
@@ -48,6 +50,17 @@ internal sealed class WanIpProvider : IWanIpSource
     /// <param name="refreshInterval">Delay after a successful lookup.</param>
     /// <param name="retryInterval">Delay after a failed lookup.</param>
     internal WanIpProvider(Func<CancellationToken, Task<string?>> fetch, TimeSpan refreshInterval, TimeSpan retryInterval)
+        : this(WithoutLocation(fetch), refreshInterval, retryInterval)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="WanIpProvider"/> class with a custom lookup that also reports a position (tests).
+    /// </summary>
+    /// <param name="fetch">Returns a validated answer, or <see langword="null"/> on failure.</param>
+    /// <param name="refreshInterval">Delay after a successful lookup.</param>
+    /// <param name="retryInterval">Delay after a failed lookup.</param>
+    internal WanIpProvider(Func<CancellationToken, Task<WanLookup?>> fetch, TimeSpan refreshInterval, TimeSpan retryInterval)
     {
         ArgumentNullException.ThrowIfNull(fetch);
         _fetch = fetch;
@@ -65,7 +78,10 @@ internal sealed class WanIpProvider : IWanIpSource
     public static TimeSpan RequestTimeout => TimeSpan.FromSeconds(5);
 
     /// <inheritdoc />
-    public string? Latest => Volatile.Read(ref _latest);
+    public string? Latest => Volatile.Read(ref _latest)?.Address;
+
+    /// <inheritdoc />
+    public GeoPoint? Location => Volatile.Read(ref _latest)?.Location;
 
     /// <summary>
     /// Validates a response body: trimmed, an IPv4 or IPv6 literal (never a bare number), returned in canonical form.
@@ -90,6 +106,47 @@ internal sealed class WanIpProvider : IWanIpSource
 
         address = ip.ToString();
         return true;
+    }
+
+    /// <summary>
+    /// Parses the endpoint's JSON answer: <c>ip</c> must be an IP address (see <see cref="TryParseAddress"/>);
+    /// <c>latitude</c>/<c>longitude</c> (numbers or numeric strings) are optional and dropped unless both are valid.
+    /// </summary>
+    /// <param name="json">The response body.</param>
+    /// <returns>The answer, or <see langword="null"/> when the body is not a usable answer.</returns>
+    public static WanLookup? TryParseLookup(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("ip", out var ip)
+                || ip.ValueKind != JsonValueKind.String
+                || !TryParseAddress(ip.GetString(), out var address))
+            {
+                return null;
+            }
+
+            GeoPoint? location = null;
+            if (TryReadDegrees(root, "latitude", out var latitude)
+                && TryReadDegrees(root, "longitude", out var longitude)
+                && GeoPoint.IsValid(latitude, longitude))
+            {
+                location = new GeoPoint(latitude, longitude);
+            }
+
+            return new WanLookup(address, location);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <inheritdoc />
@@ -139,25 +196,47 @@ internal sealed class WanIpProvider : IWanIpSource
         return client;
     }
 
-    private static async Task<string?> FetchAsync(CancellationToken cancellationToken)
+    private static async Task<WanLookup?> FetchAsync(CancellationToken cancellationToken)
     {
         // ResponseContentRead (the default): the client buffers the body itself, which is where
         // MaxResponseContentBufferSize is enforced (an oversized body fails the request instead of being read).
         using var response = await Client.GetAsync(Endpoint, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaxResponseLength)
+        if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaxResponseBufferBytes)
         {
             return null;
         }
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        return TryParseAddress(body, out var address) ? address : null;
+        return TryParseLookup(body);
+    }
+
+    private static Func<CancellationToken, Task<WanLookup?>> WithoutLocation(Func<CancellationToken, Task<string?>> fetch)
+    {
+        ArgumentNullException.ThrowIfNull(fetch);
+        return async token => await fetch(token).ConfigureAwait(false) is { } address ? new WanLookup(address, null) : null;
+    }
+
+    private static bool TryReadDegrees(JsonElement root, string name, out double value)
+    {
+        value = 0;
+        if (!root.TryGetProperty(name, out var element))
+        {
+            return false;
+        }
+
+        return element.ValueKind switch
+        {
+            JsonValueKind.Number => element.TryGetDouble(out value),
+            JsonValueKind.String => double.TryParse(element.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value),
+            _ => false,
+        };
     }
 
     private async Task RunAsync(Action onChanged, CancellationTokenSource source, CancellationToken token)
     {
         while (!token.IsCancellationRequested)
         {
-            string? address = null;
+            WanLookup? address = null;
             try
             {
                 address = await _fetch(token).ConfigureAwait(false);
@@ -194,12 +273,12 @@ internal sealed class WanIpProvider : IWanIpSource
         }
     }
 
-    private bool Publish(CancellationTokenSource source, string address)
+    private bool Publish(CancellationTokenSource source, WanLookup address)
     {
         lock (_gate)
         {
             // Stop() or a restart happened while the request was in flight: the answer belongs to nobody.
-            if (!ReferenceEquals(_cts, source) || string.Equals(_latest, address, StringComparison.Ordinal))
+            if (!ReferenceEquals(_cts, source) || Equals(_latest, address))
             {
                 return false;
             }
@@ -209,3 +288,8 @@ internal sealed class WanIpProvider : IWanIpSource
         }
     }
 }
+
+/// <summary>One answer of the WAN lookup.</summary>
+/// <param name="Address">The validated address text.</param>
+/// <param name="Location">Its approximate position, or <see langword="null"/> when the service did not give a usable one.</param>
+internal sealed record WanLookup(string Address, GeoPoint? Location);

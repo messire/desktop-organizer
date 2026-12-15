@@ -32,8 +32,48 @@ public sealed record SystemMonitorState
     /// <summary>Whether the WAN-IP lookup is enabled (off by default — privacy).</summary>
     public bool WanIp { get; init; }
 
+    /// <summary>The monitor's own appearance (schema revision 2); <see cref="SystemMonitorAppearance.Theme"/> follows the application theme.</summary>
+    public SystemMonitorAppearance Appearance { get; init; } = SystemMonitorAppearance.Theme;
+
     /// <summary>Unknown sub-keys of the <c>systemMonitor</c> object, written back verbatim; <see langword="null"/> when none.</summary>
     public IReadOnlyDictionary<string, JsonElement>? Extras { get; init; }
+}
+
+/// <summary>
+/// The monitor's own colors and card opacity (<c>systemMonitor.appearance</c>, schema v7 revision 2). A <see langword="null"/>
+/// value follows the application theme. Colors stay opaque strings (hex as written) so that a value this build cannot
+/// parse survives a load/save cycle; the renderer falls back to the theme for it.
+/// </summary>
+public sealed record SystemMonitorAppearance
+{
+    /// <summary>The default card opacity (the desktop shows faintly through, like the reference skin).</summary>
+    public const double DefaultSurfaceOpacity = 0.86;
+
+    /// <summary>The lowest card opacity the renderer uses.</summary>
+    public const double MinSurfaceOpacity = 0.2;
+
+    /// <summary>Gets the appearance that follows the theme everywhere.</summary>
+    public static SystemMonitorAppearance Theme { get; } = new();
+
+    /// <summary>Hex accent color, or <see langword="null"/> for the theme's.</summary>
+    public string? AccentColor { get; init; }
+
+    /// <summary>Hex text color, or <see langword="null"/> for the theme's.</summary>
+    public string? TextColor { get; init; }
+
+    /// <summary>Card opacity as stored, or <see langword="null"/> for <see cref="DefaultSurfaceOpacity"/>.</summary>
+    public double? SurfaceOpacity { get; init; }
+
+    /// <summary>Unknown sub-keys of the <c>appearance</c> object, written back verbatim; <see langword="null"/> when none.</summary>
+    public IReadOnlyDictionary<string, JsonElement>? Extras { get; init; }
+
+    /// <summary>Gets a value indicating whether nothing is customized and no unknown key needs carrying (the object is then omitted).</summary>
+    public bool IsTheme => AccentColor is null && TextColor is null && SurfaceOpacity is null && Extras is not { Count: > 0 };
+
+    /// <summary>The opacity to render the cards with.</summary>
+    /// <returns><see cref="SurfaceOpacity"/> clamped to <c>[<see cref="MinSurfaceOpacity"/>, 1]</c>, or the default.</returns>
+    public double EffectiveSurfaceOpacity()
+        => SurfaceOpacity is { } value && double.IsFinite(value) ? Math.Clamp(value, MinSurfaceOpacity, 1) : DefaultSurfaceOpacity;
 }
 
 /// <summary>

@@ -5,7 +5,8 @@ namespace DesktopOrganizer.UI.Rendering.Monitor;
 
 /// <summary>
 /// Mirrored upload (above) / download (below) graph of the last <see cref="HistoryLength"/> seconds, with the current
-/// rates on the centre line. The history is a ring buffer advanced once per network sample
+/// rates in a band across the middle: like the reference skin, the graph stops at the band's two rules, so the text
+/// never sits on the curves. The history is a ring buffer advanced once per network sample
 /// (<see cref="SystemMetricsSnapshot.NetSequence"/> changed) — not per snapshot, since other sections publish too and
 /// would otherwise compress the time axis; a flat (all-zero) history that stays flat does not redraw.
 /// </summary>
@@ -16,6 +17,9 @@ internal sealed class NetBlock(SystemMonitorSlot slot) : SystemMonitorBlock(slot
 
     private const double MinScale = 32 * 1024;
     private const double RateStep = 102.4;
+
+    /// <summary>Height of the middle band that carries the rate labels, in design units.</summary>
+    private const double BandHeight = 18;
 
     private readonly double[] _down = new double[HistoryLength];
     private readonly double[] _up = new double[HistoryLength];
@@ -81,7 +85,9 @@ internal sealed class NetBlock(SystemMonitorSlot slot) : SystemMonitorBlock(slot
         var left = bounds.X + 8;
         var width = bounds.Width - 16;
         var mid = bounds.Y + (bounds.Height / 2);
-        var half = (bounds.Height / 2) - 10;
+        var bandTop = mid - (BandHeight / 2);
+        var bandBottom = mid + (BandHeight / 2);
+        var half = Math.Max(1, (bounds.Height / 2) - 10 - (BandHeight / 2));
 
         var max = MinScale;
         for (var i = 0; i < _count; i++)
@@ -89,9 +95,10 @@ internal sealed class NetBlock(SystemMonitorSlot slot) : SystemMonitorBlock(slot
             max = Math.Max(max, Math.Max(_down[(_head + i) % HistoryLength], _up[(_head + i) % HistoryLength]));
         }
 
-        dc.DrawLine(palette.GraphGuidePen, new Point(left, mid), new Point(left + width, mid));
-        DrawSeries(dc, _up, new Point(left, mid), width, -half / max, palette.UpFill, palette.UpPen);
-        DrawSeries(dc, _down, new Point(left, mid), width, half / max, palette.DownFill, palette.DownPen);
+        dc.DrawLine(palette.GraphGuidePen, new Point(left, bandTop), new Point(left + width, bandTop));
+        dc.DrawLine(palette.GraphGuidePen, new Point(left, bandBottom), new Point(left + width, bandBottom));
+        DrawSeries(dc, _up, new Point(left, bandTop), width, -half / max, palette.UpFill, palette.UpPen);
+        DrawSeries(dc, _down, new Point(left, bandBottom), width, half / max, palette.DownFill, palette.DownPen);
         DrawRates(dc, context, left, width, mid);
     }
 

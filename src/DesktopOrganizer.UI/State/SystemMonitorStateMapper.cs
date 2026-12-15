@@ -5,7 +5,7 @@ using DesktopOrganizer.UI.State.Dto;
 namespace DesktopOrganizer.UI.State;
 
 /// <summary>
-/// Maps the optional <c>pages.items[].systemMonitor</c> DTO (schema v7 revision 1) to <see cref="SystemMonitorState"/> and
+/// Maps the optional <c>pages.items[].systemMonitor</c> DTO (schema v7 revisions 1–2) to <see cref="SystemMonitorState"/> and
 /// back. Never throws on corrupted input: missing keys take their defaults, a blank ping host falls back to
 /// <see cref="SystemMonitorState.DefaultPingHost"/>, unknown block names and sub-keys are carried through.
 /// </summary>
@@ -45,6 +45,15 @@ internal static class SystemMonitorStateMapper
                 : [.. dto.Blocks.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b!)],
             PingHost = string.IsNullOrWhiteSpace(dto.PingHost) ? SystemMonitorState.DefaultPingHost : dto.PingHost,
             WanIp = dto.WanIp,
+            Appearance = dto.Appearance is { } a
+                ? new SystemMonitorAppearance
+                {
+                    AccentColor = string.IsNullOrWhiteSpace(a.AccentColor) ? null : a.AccentColor,
+                    TextColor = string.IsNullOrWhiteSpace(a.TextColor) ? null : a.TextColor,
+                    SurfaceOpacity = a.SurfaceOpacity,
+                    Extras = CopyOrNull(a.Extras),
+                }
+                : SystemMonitorAppearance.Theme,
             Extras = CopyOrNull(dto.Extras),
         };
     }
@@ -81,6 +90,15 @@ internal static class SystemMonitorStateMapper
             Blocks = [.. state.Blocks],
             PingHost = state.PingHost,
             WanIp = state.WanIp,
+            Appearance = state.Appearance is { IsTheme: false } a
+                ? new SystemMonitorAppearanceDto
+                {
+                    AccentColor = a.AccentColor,
+                    TextColor = a.TextColor,
+                    SurfaceOpacity = a.SurfaceOpacity,
+                    Extras = CopyOrNull(a.Extras),
+                }
+                : null,
             Extras = CopyOrNull(state.Extras),
         };
     }

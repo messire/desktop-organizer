@@ -164,7 +164,7 @@ public class SystemMonitorStatePersistenceTests
         Assert.True(JsonNode.DeepEquals(pagesNode, rewritten), rewritten.ToJsonString());
     }
 
-    /// <summary>Verifies that the current schema revision is 1 and writes the monitor key only when a page has one.</summary>
+    /// <summary>Verifies that the current schema revision is 2 and writes the monitor key only when a page has one (no appearance key while it follows the theme).</summary>
     [Fact]
     public void ToDto_PageWithoutMonitor_OmitsKey_PageWithMonitor_WritesIt()
     {
@@ -179,7 +179,66 @@ public class SystemMonitorStatePersistenceTests
         Assert.Equal("9.9.9.9", monitor["pingHost"]!.GetValue<string>());
         Assert.True(monitor["wanIp"]!.GetValue<bool>());
         Assert.Equal(ExpectedDefaultBlocks, monitor["blocks"]!.AsArray().Select(b => b!.GetValue<string>()).ToArray());
-        Assert.Equal(1, DesktopOrganizer.Services.Storage.StateEnvelope.CurrentSchemaRevision);
+        Assert.False(monitor.AsObject().ContainsKey("appearance"));
+        Assert.Equal(2, DesktopOrganizer.Services.Storage.StateEnvelope.CurrentSchemaRevision);
+    }
+
+    /// <summary>Verifies that the revision-2 golden fixture round-trips with the appearance object, including its unknown sub-key, intact.</summary>
+    [Fact]
+    public void R2Fixture_PagesSection_RoundTripsLosslessly()
+    {
+        var pagesNode = LoadFixturePages("v7-r2-full.json");
+
+        var written = RoundTripPages(pagesNode);
+
+        Assert.True(JsonNode.DeepEquals(pagesNode, written), written.ToJsonString());
+    }
+
+    /// <summary>Verifies the revision-2 appearance is mapped onto the model, and that the revision-1 fixture follows the theme.</summary>
+    [Fact]
+    public void R2Fixture_MapsAppearance_R1FollowsTheme()
+    {
+        var r2 = PagesStateMapper.FromDto(LoadFixturePages("v7-r2-full.json").Deserialize<PagesStateDto>(StateJson.Options)).Pages
+            .Single(p => p.Id == "work").SystemMonitor!;
+        var r1 = PagesStateMapper.FromDto(LoadFixturePages("v7-r1-full.json").Deserialize<PagesStateDto>(StateJson.Options)).Pages
+            .Single(p => p.Id == "work").SystemMonitor!;
+
+        Assert.Equal("#FF8C00", r2.Appearance.AccentColor);
+        Assert.Equal("#F0F0F0", r2.Appearance.TextColor);
+        Assert.Equal(0.7, r2.Appearance.SurfaceOpacity);
+        Assert.True(r2.Appearance.Extras!.ContainsKey("futureGlow"));
+        Assert.True(r1.Appearance.IsTheme);
+        Assert.Equal(SystemMonitorAppearance.DefaultSurfaceOpacity, r1.Appearance.EffectiveSurfaceOpacity());
+    }
+
+    /// <summary>Verifies the revision-2 fixture differs from revision 1 only by the revision number and the appearance key.</summary>
+    [Fact]
+    public void R2Fixture_DiffersFromR1_OnlyByRevisionAndAppearanceKey()
+    {
+        var r1 = LoadFixture("v7-r1-full.json");
+        var r2 = LoadFixture("v7-r2-full.json");
+
+        r1.Remove("schemaRevision");
+        r2.Remove("schemaRevision");
+        foreach (var item in r2["pages"]!["items"]!.AsArray())
+        {
+            (item!["systemMonitor"] as JsonObject)?.Remove("appearance");
+        }
+
+        Assert.True(JsonNode.DeepEquals(r1, r2));
+    }
+
+    /// <summary>Verifies the effective card opacity is clamped and that non-finite values fall back to the default.</summary>
+    /// <param name="stored">The persisted opacity.</param>
+    /// <param name="expected">The opacity the renderer uses.</param>
+    [Theory]
+    [InlineData(0.05, SystemMonitorAppearance.MinSurfaceOpacity)]
+    [InlineData(1.5, 1.0)]
+    [InlineData(0.5, 0.5)]
+    [InlineData(double.NaN, SystemMonitorAppearance.DefaultSurfaceOpacity)]
+    public void Appearance_EffectiveSurfaceOpacity_IsClamped(double stored, double expected)
+    {
+        Assert.Equal(expected, new SystemMonitorAppearance { SurfaceOpacity = stored }.EffectiveSurfaceOpacity());
     }
 
     private static JsonNode RoundTripPages(JsonNode pagesNode)

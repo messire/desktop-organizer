@@ -99,6 +99,12 @@ public sealed class SystemMetricsSnapshot
     /// <summary>Gets the WAN address (validated IP text), <see langword="null"/> when <see cref="HasWanIp"/> is <see langword="false"/>.</summary>
     public string? WanIp { get; private set; }
 
+    /// <summary>Gets a value indicating whether an approximate position of the WAN address is known (it comes with the WAN lookup).</summary>
+    public bool HasLocation { get; private set; }
+
+    /// <summary>Gets the approximate position of the WAN address; meaningless when <see cref="HasLocation"/> is <see langword="false"/>.</summary>
+    public GeoPoint Location { get; private set; }
+
     /// <summary>Gets a value indicating whether the ping section has a completed request.</summary>
     public bool HasPing { get; private set; }
 
@@ -143,7 +149,7 @@ public sealed class SystemMetricsSnapshot
         DiskCount = source.DiskCount;
         Array.Copy(source._disks, _disks, source.DiskCount);
         SetLan(source.HasLanIp, source.LanAddress, source.LanIp);
-        SetWan(source.WanIp);
+        SetWan(source.WanIp, source.HasLocation ? source.Location : null);
         SetPing(source.HasPing, source.PingStatus, source.PingRoundTripMs);
     }
 
@@ -205,10 +211,13 @@ public sealed class SystemMetricsSnapshot
 
     /// <summary>Sets the WAN section; <see langword="null"/> clears it (service side).</summary>
     /// <param name="text">The address text, or null.</param>
-    internal void SetWan(string? text)
+    /// <param name="location">The approximate position of the address, or null when unknown.</param>
+    internal void SetWan(string? text, GeoPoint? location = null)
     {
         HasWanIp = text is not null;
         WanIp = text;
+        HasLocation = text is not null && location is not null;
+        Location = HasLocation ? location!.Value : default;
     }
 
     /// <summary>Sets the ping section (service side).</summary>

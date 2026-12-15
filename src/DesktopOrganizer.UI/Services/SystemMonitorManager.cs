@@ -279,7 +279,7 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
             view.Initialize(state);
             _entries[page] = entry;
         }
-        else if (entry.State.WanIp != state.WanIp || !entry.State.Blocks.SequenceEqual(state.Blocks))
+        else if (entry.State.WanIp != state.WanIp || entry.State.Appearance != state.Appearance || !entry.State.Blocks.SequenceEqual(state.Blocks))
         {
             entry.View.UpdateConfiguration(state);
         }

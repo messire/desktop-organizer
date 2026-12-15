@@ -12,6 +12,41 @@ namespace DesktopOrganizer.Tests.Unit.Models;
 [Trait(UnitTests, "DesktopOrganizer.UI")]
 public class SystemMonitorLayoutTests
 {
+    /// <summary>With address or ping lines, the map gets its own area left of the text column, so text never overlaps the map.</summary>
+    [Fact]
+    public void Build_MapWithText_TextColumnIsRightOfMapArea()
+    {
+        var plan = SystemMonitorLayout.Build(["ip", "ping", "map"], showWanIp: true);
+
+        var map = plan.Slots.Single(s => s.Name == SystemMonitorBlockNames.Map);
+        var ip = plan.Slots.Single(s => s.Name == SystemMonitorBlockNames.Ip);
+        var ping = plan.Slots.Single(s => s.Name == SystemMonitorBlockNames.Ping);
+        Assert.True(map.Content.Width > 0);
+        Assert.True(map.Content.Right <= ip.TextOrigin.X, $"map area ends at {map.Content.Right}, text starts at {ip.TextOrigin.X}");
+        Assert.True(map.Content.Right <= ping.TextOrigin.X);
+        Assert.True(map.Bounds.Contains(map.Content));
+    }
+
+    /// <summary>A map without text keeps the whole card.</summary>
+    [Fact]
+    public void Build_MapAlone_UsesWholeCard()
+    {
+        var map = SystemMonitorLayout.Build(["map"], showWanIp: false).Slots.Single();
+
+        Assert.Equal(map.Bounds, map.Content);
+    }
+
+    /// <summary>The equirectangular projection matches the map asset: lon -180..180 → x 0..1800, lat 84..-58 → y 0..710, clamped.</summary>
+    [Fact]
+    public void MapProject_MatchesAssetProjection()
+    {
+        Assert.Equal(new Point(0, 0), MapBlock.Project(new GeoPoint(84, -180)));
+        Assert.Equal(new Point(1800, 710), MapBlock.Project(new GeoPoint(-58, 180)));
+        Assert.Equal(new Point(900, 420), MapBlock.Project(new GeoPoint(0, 0)));
+        Assert.Equal(new Point(900, 0), MapBlock.Project(new GeoPoint(89, 0)));
+        Assert.Equal(new Point(900, 710), MapBlock.Project(new GeoPoint(-80, 0)));
+    }
+
     /// <summary>Unknown names and duplicates are dropped, spelling is canonicalized, order is kept.</summary>
     [Fact]
     public void Normalize_DropsUnknownAndDuplicates_KeepsOrder()
@@ -25,7 +60,8 @@ public class SystemMonitorLayoutTests
     [Fact]
     public void DemandFor_MapsBlocksToSections()
     {
-        Assert.Equal(SystemMetricsDemand.None, SystemMonitorBlockNames.DemandFor(["clock", "map", "unknown"], wanIp: true));
+        Assert.Equal(SystemMetricsDemand.None, SystemMonitorBlockNames.DemandFor(["clock", "map", "unknown"], wanIp: false));
+        Assert.Equal(SystemMetricsDemand.WanIp, SystemMonitorBlockNames.DemandFor(["clock", "map", "unknown"], wanIp: true));
         Assert.Equal(SystemMetricsDemand.Disk | SystemMetricsDemand.Cpu, SystemMonitorBlockNames.DemandFor(["disks", "cpu"], wanIp: false));
         Assert.Equal(SystemMetricsDemand.LanIp, SystemMonitorBlockNames.DemandFor(["ip"], wanIp: false));
         Assert.Equal(SystemMetricsDemand.LanIp | SystemMetricsDemand.WanIp, SystemMonitorBlockNames.DemandFor(["ip"], wanIp: true));

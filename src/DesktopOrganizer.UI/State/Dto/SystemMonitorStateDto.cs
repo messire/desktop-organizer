@@ -31,6 +31,11 @@ internal sealed class SystemMonitorStateDto
     public bool WanIp { get; set; }
 
     /// <summary>
+    /// Revision 2: the monitor's own appearance, or <see langword="null"/> when the key is absent (follow the theme).
+    /// </summary>
+    public SystemMonitorAppearanceDto? Appearance { get; set; }
+
+    /// <summary>
     /// Unknown JSON keys of this object, captured on load and written back verbatim on save (ADR-024 Amendment
     /// "Additive revisions"). Keys are written exactly as read (no naming policy). <see langword="null"/> when there are none.
     /// </summary>

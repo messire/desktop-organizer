@@ -272,6 +272,7 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
     private void ApplyConfiguration(SystemMonitorState state)
     {
         Surface.Configure(state.Blocks, state.WanIp);
+        Surface.SetAppearance(state.Appearance);
         Surface.SetLabels(SystemMonitorLabels.FromLocalization(_localization), _localization.CurrentCulture);
     }
 

@@ -3,6 +3,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using DesktopOrganizer.Services.Abstractions;
 using DesktopOrganizer.UI.Interaction;
+using DesktopOrganizer.UI.Models;
 using DesktopOrganizer.UI.Rendering.Monitor;
 using DesktopOrganizer.UI.Theming;
 
@@ -32,6 +33,7 @@ public sealed class SystemMonitorSurface : FrameworkElement
     private CultureInfo _culture = CultureInfo.CurrentUICulture;
     private IReadOnlyList<string> _blockNames = [];
     private bool _showWanIp;
+    private SystemMonitorAppearance _appearance = SystemMonitorAppearance.Theme;
     private Size _designSize = new(16, SystemMonitorLayout.DesignHeight);
     private double _pixelsPerDip = 1.0;
     private DispatcherTimer? _timer;
@@ -87,6 +89,21 @@ public sealed class SystemMonitorSurface : FrameworkElement
         RebuildBlocks();
     }
 
+    /// <summary>Applies the monitor's own colors and card opacity; every block redraws at once when they changed.</summary>
+    /// <param name="appearance">The appearance.</param>
+    internal void SetAppearance(SystemMonitorAppearance appearance)
+    {
+        ArgumentNullException.ThrowIfNull(appearance);
+        if (Equals(appearance, _appearance))
+        {
+            return;
+        }
+
+        _appearance = appearance;
+        InvalidateContext();
+        RefreshNow();
+    }
+
     /// <summary>Sets the localized texts; redraws every block on the next refresh.</summary>
     /// <param name="labels">The labels.</param>
     /// <param name="culture">The culture used for numbers and dates.</param>
@@ -108,6 +125,7 @@ public sealed class SystemMonitorSurface : FrameworkElement
         InvalidateContext();
         _timer ??= CreateTimer();
         _timer.Start();
+        SetPulse(true);
         OnTick(this, EventArgs.Empty);
     }
 
@@ -116,6 +134,7 @@ public sealed class SystemMonitorSurface : FrameworkElement
     {
         _timer?.Stop();
         _metrics = null;
+        SetPulse(false);
     }
 
     /// <summary>
@@ -210,7 +229,7 @@ public sealed class SystemMonitorSurface : FrameworkElement
                 _pixelsPerDip = PanelWindowCoordinates.PixelsPerDip(this);
             }
 
-            var palette = SystemMonitorPalette.Create(ResourceLookup);
+            var palette = SystemMonitorPalette.Create(ResourceLookup, appearance: _appearance);
             _context = new SystemMonitorDrawContext(palette, _awaitingFirst ? _labels with { NotAvailable = PendingText } : _labels, _culture, _pixelsPerDip)
             {
                 HasMap = _blockNames.Contains(SystemMonitorBlockNames.Map),
@@ -227,8 +246,21 @@ public sealed class SystemMonitorSurface : FrameworkElement
 
     private void InvalidateContext() => _context = null;
 
+    private void SetPulse(bool animating)
+    {
+        foreach (var block in _blocks)
+        {
+            (block as MapBlock)?.SetAnimating(animating);
+        }
+    }
+
     private void RebuildBlocks()
     {
+        foreach (var block in _blocks)
+        {
+            (block as MapBlock)?.StopPulse();
+        }
+
         _visuals.Clear();
         _blocks.Clear();
         var plan = SystemMonitorLayout.Build(_blockNames, _showWanIp);
@@ -236,6 +268,7 @@ public sealed class SystemMonitorSurface : FrameworkElement
         foreach (var slot in plan.Slots)
         {
             var block = CreateBlock(slot);
+            (block as MapBlock)?.SetAnimating(_metrics is not null);
             _blocks.Add(block);
             _visuals.Add(block.Visual);
         }

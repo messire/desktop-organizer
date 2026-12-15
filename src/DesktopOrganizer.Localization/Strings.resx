@@ -1231,14 +1231,20 @@
   <data name="Settings_SystemMonitor_PingHost_Description" xml:space="preserve">
     <value>Host name or IPv4 address. Sends an ICMP ping to this host every 5 seconds.</value>
   </data>
+  <data name="Settings_SystemMonitor_Appearance_Header" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="Settings_SystemMonitor_ResetAppearance_Description" xml:space="preserve">
+    <value>Return the monitor's colors and opacity to the app theme.</value>
+  </data>
   <data name="Settings_SystemMonitor_WanIp_Header" xml:space="preserve">
-    <value>Show WAN IP</value>
+    <value>Show WAN IP and location</value>
   </data>
   <data name="Settings_SystemMonitor_WanIp_Description" xml:space="preserve">
-    <value>Looks up your public address every 15 minutes.</value>
+    <value>Looks up your public address every 15 minutes and marks it on the map.</value>
   </data>
   <data name="Settings_SystemMonitor_WanIp_Privacy" xml:space="preserve">
-    <value>Off by default. Asks api.ipify.org for your public IP every 15 min; nothing else is sent.</value>
+    <value>Off by default. Asks get.geojs.io for your public IP and rough location every 15 min.</value>
   </data>
   <data name="SystemMonitor_Window_Title" xml:space="preserve">
     <value>System monitor</value>

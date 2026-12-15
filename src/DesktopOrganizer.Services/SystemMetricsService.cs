@@ -671,7 +671,7 @@ internal sealed class SystemMetricsService : ISystemMetricsService, IDisposable
 
             if (_wanRunning)
             {
-                s.SetWan(_wan.Latest);
+                s.SetWan(_wan.Latest, _wan.Location);
             }
 
             s.Version = ++_version;

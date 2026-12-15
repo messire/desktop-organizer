@@ -3,10 +3,16 @@
 Versions follow SemVer: patch for fixes only, minor for backward-compatible features, major for breaking changes such as a `schemaVersion` bump (rule: [CLAUDE.md → Версии](CLAUDE.md)).
 
 ## [Unreleased]
+
+## [1.2.0-preview.1] — 2026-12-15
 - Added a system monitor on the desktop (one per page): clock, disks, per-core CPU, network graph, top-10 processes by CPU/GPU/RAM, LAN/WAN IP, ping and a world map. It costs a fraction of a percent of CPU, sleeps when its page is inactive, the session is locked or the display is off, and is configured in the Settings window. The WAN IP lookup (api.ipify.org) is off by default; the ping host is configurable (default 1.1.1.1).
 - State schema stays v7 and gains additive revision 1 (`pages.items[].systemMonitor`, no migration): this is a minor release. An older v7 build opens the file and keeps the monitor data, but does not show the monitor.
+
+## [1.1.0] — 2026-12-14
 - Update channels: Stable (default) and Preview in Settings → About. Preview also offers pre-release builds.
 - "Install" downloads the release, checks its SHA-256 and updates the app in place; from a preview build, switching to Stable offers a rollback to the latest stable release.
+
+## [1.0.1] — 2026-12-14
 - Released under the MIT License; source published on GitHub.
 - Autostart honours the Task Manager "StartupApproved" flag; Debug builds no longer register autostart.
 - Panels with "Grid size" set no longer shift by 4–8 px after a restart: a dropped or resized panel lands on the same grid the restore uses.

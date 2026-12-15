@@ -3,6 +3,7 @@
 Versions follow SemVer: patch for fixes only, minor for backward-compatible features, major for breaking changes such as a `schemaVersion` bump (rule: [CLAUDE.md → Версии](CLAUDE.md)).
 
 ## [Unreleased]
+- System monitor widgets have the same frame as panels: corner radius, border, accent line and corner marker, and the hover/drag highlight. The frame no longer gets thinner or thicker with the widget's size.
 
 ## [1.2.0-preview.3] — 2026-12-15
 - Each monitor widget (clock, disks, CPU, network, the three top lists, the map card) is its own window that can be moved and resized like a panel; by default they sit where the strip had them.

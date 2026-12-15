@@ -48,6 +48,9 @@ internal sealed class SystemMonitorDrawContext
     /// <summary>Gets a value indicating whether the address block shows the WAN line.</summary>
     public bool ShowWanIp { get; init; }
 
+    /// <summary>Gets a value indicating whether the blocks draw their own cards; off for a widget window, whose frame is a panel's chrome.</summary>
+    public bool DrawsCards { get; init; } = true;
+
     private Typeface Regular { get; }
 
     private Typeface Bold { get; }

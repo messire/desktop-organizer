@@ -39,13 +39,38 @@ internal sealed class SystemMonitorPalette
         var card = ColorOf(lookup, ThemeKeys.SurfaceCard, FallbackCard);
         var stroke = ColorOf(lookup, ThemeKeys.StrokeCard, FallbackStroke);
         var divider = ColorOf(lookup, ThemeKeys.StrokeDivider, FallbackStroke);
-        var accent = !highContrast && TryParse(appearance.AccentColor, out var customAccent)
-            ? customAccent
-            : ColorOf(lookup, ThemeKeys.AccentFill, FallbackAccent);
+        Color customAccent = default;
+        var hasCustomAccent = !highContrast && TryParse(appearance.AccentColor, out customAccent);
+        var accent = hasCustomAccent ? customAccent : ColorOf(lookup, ThemeKeys.AccentFill, FallbackAccent);
 
         SuccessColor = ColorOf(lookup, ThemeKeys.TextSuccess, FallbackSuccess);
         CautionColor = ColorOf(lookup, ThemeKeys.TextCaution, FallbackCaution);
         CriticalColor = ColorOf(lookup, ThemeKeys.TextCritical, FallbackCritical);
+
+        // The panel rule (ADR-042): the text color decides whether the card is light or dark, whatever the
+        // application theme is. Everything drawn on the card then has to come from that same side.
+        if (hasCustomText)
+        {
+            var side = PanelThemeRules.IsLightSurface(primary) ? ThemePalette.Light : ThemePalette.Dark;
+            card = SurfaceComposer.ResolveNeutralBase(accent, primary);
+            stroke = side.StrokeCard;
+            divider = side.StrokeDivider;
+            SuccessColor = side.TextSuccess;
+            CautionColor = side.TextCaution;
+            CriticalColor = side.TextCritical;
+        }
+
+        if (hasCustomAccent)
+        {
+            card = SurfaceComposer.Mix(card, accent, SurfaceComposer.AmbientAccentRatio);
+        }
+
+        // An accent close to the card (the graphite preset) would hide the map, the graph and the labels.
+        if ((hasCustomAccent || hasCustomText)
+            && ContrastCalculator.ContrastRatio(accent, card) < ContrastCalculator.MinimumIconContrast)
+        {
+            accent = primary;
+        }
 
         // High contrast: opaque fills, so nothing shows through the desktop and every edge stays readable.
         Card = Solid(card, highContrast ? 1 : appearance.EffectiveSurfaceOpacity());

@@ -3,6 +3,7 @@
 Versions follow SemVer: patch for fixes only, minor for backward-compatible features, major for breaking changes such as a `schemaVersion` bump (rule: [CLAUDE.md → Версии](CLAUDE.md)).
 
 ## [Unreleased]
+- Fixed: the system monitor's color presets changed only the text. The cards now follow the preset's light/dark mode and accent like a panel, and the load colors, map and graph stay readable on them.
 
 ## [1.2.0-preview.2] — 2026-12-15
 - Fixed: installing an update while the app was running closed the app and then silently aborted, leaving the old version in place. The installer now waits for the app to exit correctly.

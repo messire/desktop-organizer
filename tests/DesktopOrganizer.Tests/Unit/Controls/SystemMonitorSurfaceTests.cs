@@ -1,7 +1,10 @@
-﻿using DesktopOrganizer.Services.Abstractions;
+﻿using System.Windows.Media;
+using DesktopOrganizer.Services.Abstractions;
 using DesktopOrganizer.Tests.Helpers;
 using DesktopOrganizer.UI.Controls;
+using DesktopOrganizer.UI.Models;
 using DesktopOrganizer.UI.Rendering.Monitor;
+using DesktopOrganizer.UI.Theming;
 
 namespace DesktopOrganizer.Tests.Unit.Controls;
 
@@ -279,6 +282,43 @@ public class SystemMonitorSurfaceTests
         Assert.True(normal.Card.Opacity < 1);
         Assert.Equal(1, contrast.Card.Opacity);
         Assert.Equal(1, contrast.BarTrack.Opacity);
+    }
+
+    /// <summary>The text color picks a light or dark card like a panel does, whatever the application theme is.</summary>
+    /// <param name="text">The text color.</param>
+    /// <param name="accent">The accent color.</param>
+    /// <param name="light">Whether the card is expected to be light.</param>
+    [Theory]
+    [InlineData("#FFFFFF", "#241F23", false)]
+    [InlineData("#1A1A1A", "#3A7BD5", true)]
+    public void Palette_CustomColors_CardFollowsTextAndAccent(string text, string accent, bool light)
+    {
+        var appearance = new SystemMonitorAppearance { TextColor = text, AccentColor = accent };
+        var opposite = new SolidColorBrush(light ? Colors.Black : Colors.White);
+        var palette = SystemMonitorPalette.Create(key => key == ThemeKeys.SurfaceCard ? opposite : null, highContrast: false, appearance);
+
+        var card = ((SolidColorBrush)palette.Card).Color;
+        var accentColor = (Color)ColorConverter.ConvertFromString(accent)!;
+        var expected = SurfaceComposer.Mix(
+            light ? SurfaceComposer.LightNeutralBase : SurfaceComposer.DarkNeutralBase, accentColor, SurfaceComposer.AmbientAccentRatio);
+
+        Assert.Equal(expected, card);
+        foreach (var color in new[] { ((SolidColorBrush)palette.Primary).Color, ((SolidColorBrush)palette.Accent).Color, palette.SuccessColor, palette.CautionColor, palette.CriticalColor })
+        {
+            Assert.True(ContrastCalculator.ContrastRatio(color, card) >= ContrastCalculator.MinimumIconContrast, $"{color} on {card}");
+        }
+    }
+
+    /// <summary>High contrast ignores the custom colors.</summary>
+    [Fact]
+    public void Palette_HighContrast_IgnoresCustomCard()
+    {
+        var appearance = new SystemMonitorAppearance { TextColor = "#1A1A1A", AccentColor = "#3A7BD5" };
+
+        var custom = SystemMonitorPalette.Create(_ => null, highContrast: true, appearance);
+        var system = SystemMonitorPalette.Create(_ => null, highContrast: true);
+
+        Assert.Equal(((SolidColorBrush)system.Card).Color, ((SolidColorBrush)custom.Card).Color);
     }
 
     private static SystemMonitorSurface CreateSurface(IEnumerable<string>? blocks = null)

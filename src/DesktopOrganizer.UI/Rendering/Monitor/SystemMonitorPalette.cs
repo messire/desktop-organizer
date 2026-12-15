@@ -72,6 +72,21 @@ internal sealed class SystemMonitorPalette
             accent = primary;
         }
 
+        // Explicit colors (revision 3) win over everything derived above; high contrast keeps the system colors.
+        var upload = CautionColor;
+        var map = accent;
+        var dot = CautionColor;
+        if (!highContrast)
+        {
+            card = Override(appearance.BackgroundColor, card);
+            upload = Override(appearance.UploadColor, upload);
+            map = Override(appearance.MapColor, map);
+            dot = Override(appearance.DotColor, dot);
+            SuccessColor = Override(appearance.LoadLowColor, SuccessColor);
+            CautionColor = Override(appearance.LoadMediumColor, CautionColor);
+            CriticalColor = Override(appearance.LoadHighColor, CriticalColor);
+        }
+
         // High contrast: opaque fills, so nothing shows through the desktop and every edge stays readable.
         Card = Solid(card, highContrast ? 1 : appearance.EffectiveSurfaceOpacity());
         CardPen = FrozenPen(stroke, 1);
@@ -83,15 +98,15 @@ internal sealed class SystemMonitorPalette
         Critical = Solid(CriticalColor, 1);
         BarTrack = Solid(divider, highContrast ? 1 : 0.55);
         IconPen = hasCustomText ? FrozenPen(primary, 1.2, 0.72) : FrozenPen(secondary, 1.2);
-        MapFill = Solid(accent, 0.10);
-        MapPen = FrozenPen(accent, 0.9, 0.75);
+        MapFill = Solid(map, 0.10);
+        MapPen = FrozenPen(map, 0.9, 0.75);
         GraphGuidePen = FrozenPen(divider, 1);
-        UpFill = Solid(CautionColor, 0.22);
-        UpPen = FrozenPen(CautionColor, 1.2);
+        UpFill = Solid(upload, 0.22);
+        UpPen = FrozenPen(upload, 1.2);
         DownFill = Solid(accent, 0.22);
         DownPen = FrozenPen(accent, 1.2);
         HeaderRulePen = FrozenPen(divider, 1);
-        Dot = Solid(CautionColor, 1);
+        Dot = Solid(dot, 1);
     }
 
     /// <summary>Gets the brush of the map's "you are here" dot and its pulse.</summary>
@@ -181,6 +196,8 @@ internal sealed class SystemMonitorPalette
     /// <param name="load">The load.</param>
     /// <returns>A frozen brush.</returns>
     public Brush LoadBrush(double load) => load < 0.5 ? Success : load < 0.8 ? Caution : Critical;
+
+    private static Color Override(string? hex, Color fallback) => TryParse(hex, out var color) ? color : fallback;
 
     private static bool TryParse(string? hex, out Color color)
     {

@@ -35,6 +35,12 @@ public sealed record SystemMonitorState
     /// <summary>The monitor's own appearance (schema revision 2); <see cref="SystemMonitorAppearance.Theme"/> follows the application theme.</summary>
     public SystemMonitorAppearance Appearance { get; init; } = SystemMonitorAppearance.Theme;
 
+    /// <summary>
+    /// Geometry of each widget window (schema revision 3), by widget key; a widget without an entry is placed where it sits in
+    /// the strip at <see cref="Geometry"/>. Keys this build does not know are carried through.
+    /// </summary>
+    public IReadOnlyDictionary<string, SystemMonitorGeometry> Widgets { get; init; } = new Dictionary<string, SystemMonitorGeometry>();
+
     /// <summary>Unknown sub-keys of the <c>systemMonitor</c> object, written back verbatim; <see langword="null"/> when none.</summary>
     public IReadOnlyDictionary<string, JsonElement>? Extras { get; init; }
 }
@@ -61,6 +67,27 @@ public sealed record SystemMonitorAppearance
     /// <summary>Hex text color, or <see langword="null"/> for the theme's.</summary>
     public string? TextColor { get; init; }
 
+    /// <summary>Hex color of the card background, or <see langword="null"/> for the theme's (revision 3).</summary>
+    public string? BackgroundColor { get; init; }
+
+    /// <summary>Hex color of the upload graph, or <see langword="null"/> for the theme's (revision 3).</summary>
+    public string? UploadColor { get; init; }
+
+    /// <summary>Hex color of the map's land and outline, or <see langword="null"/> for the theme's (revision 3).</summary>
+    public string? MapColor { get; init; }
+
+    /// <summary>Hex color of the map's location dot and its pulse, or <see langword="null"/> for the theme's (revision 3).</summary>
+    public string? DotColor { get; init; }
+
+    /// <summary>Hex color of the load scale below 50 %, or <see langword="null"/> for the theme's (revision 3).</summary>
+    public string? LoadLowColor { get; init; }
+
+    /// <summary>Hex color of the load scale from 50 to 80 %, or <see langword="null"/> for the theme's (revision 3).</summary>
+    public string? LoadMediumColor { get; init; }
+
+    /// <summary>Hex color of the load scale from 80 %, or <see langword="null"/> for the theme's (revision 3).</summary>
+    public string? LoadHighColor { get; init; }
+
     /// <summary>Card opacity as stored, or <see langword="null"/> for <see cref="DefaultSurfaceOpacity"/>.</summary>
     public double? SurfaceOpacity { get; init; }
 
@@ -68,7 +95,8 @@ public sealed record SystemMonitorAppearance
     public IReadOnlyDictionary<string, JsonElement>? Extras { get; init; }
 
     /// <summary>Gets a value indicating whether nothing is customized and no unknown key needs carrying (the object is then omitted).</summary>
-    public bool IsTheme => AccentColor is null && TextColor is null && SurfaceOpacity is null && Extras is not { Count: > 0 };
+    public bool IsTheme => AccentColor is null && TextColor is null && SurfaceOpacity is null && BackgroundColor is null && UploadColor is null && MapColor is null && DotColor is null && LoadLowColor is null && LoadMediumColor is null && LoadHighColor is null
+        && Extras is not { Count: > 0 };
 
     /// <summary>The opacity to render the cards with.</summary>
     /// <returns><see cref="SurfaceOpacity"/> clamped to <c>[<see cref="MinSurfaceOpacity"/>, 1]</c>, or the default.</returns>

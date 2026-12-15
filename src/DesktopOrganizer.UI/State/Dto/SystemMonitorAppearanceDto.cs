@@ -20,6 +20,27 @@ internal sealed class SystemMonitorAppearanceDto
     /// <summary>Hex string of the text color, or <see langword="null"/> for the theme's.</summary>
     public string? TextColor { get; set; }
 
+    /// <summary>Revision 3: hex color of the card background, or <see langword="null"/> for the theme's.</summary>
+    public string? BackgroundColor { get; set; }
+
+    /// <summary>Revision 3: hex color of the upload graph, or <see langword="null"/> for the theme's.</summary>
+    public string? UploadColor { get; set; }
+
+    /// <summary>Revision 3: hex color of the map's land and outline, or <see langword="null"/> for the theme's.</summary>
+    public string? MapColor { get; set; }
+
+    /// <summary>Revision 3: hex color of the map's location dot and its pulse, or <see langword="null"/> for the theme's.</summary>
+    public string? DotColor { get; set; }
+
+    /// <summary>Revision 3: hex color of the load scale below 50 %, or <see langword="null"/> for the theme's.</summary>
+    public string? LoadLowColor { get; set; }
+
+    /// <summary>Revision 3: hex color of the load scale from 50 to 80 %, or <see langword="null"/> for the theme's.</summary>
+    public string? LoadMediumColor { get; set; }
+
+    /// <summary>Revision 3: hex color of the load scale from 80 %, or <see langword="null"/> for the theme's.</summary>
+    public string? LoadHighColor { get; set; }
+
     /// <summary>Opacity of the cards, stored as-is (clamped to <c>[0.2, 1]</c> when rendered), or <see langword="null"/> for the default.</summary>
     public double? SurfaceOpacity { get; set; }
 

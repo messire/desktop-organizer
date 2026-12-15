@@ -33,6 +33,7 @@ public sealed class SystemMonitorSurface : FrameworkElement
     private CultureInfo _culture = CultureInfo.CurrentUICulture;
     private IReadOnlyList<string> _blockNames = [];
     private bool _showWanIp;
+    private string? _widgetKey;
     private SystemMonitorAppearance _appearance = SystemMonitorAppearance.Theme;
     private Size _designSize = new(16, SystemMonitorLayout.DesignHeight);
     private double _pixelsPerDip = 1.0;
@@ -81,11 +82,13 @@ public sealed class SystemMonitorSurface : FrameworkElement
     /// <summary>Replaces the enabled blocks; names this build does not know are skipped, the persisted order is kept.</summary>
     /// <param name="blocks">Persisted block names.</param>
     /// <param name="showWanIp">Whether the address block shows the WAN line.</param>
-    internal void Configure(IEnumerable<string> blocks, bool showWanIp)
+    /// <param name="widgetKey">The one widget this surface shows (see <see cref="SystemMonitorLayout.BuildWidgets"/>), or <see langword="null"/> for the whole strip.</param>
+    internal void Configure(IEnumerable<string> blocks, bool showWanIp, string? widgetKey = null)
     {
         ArgumentNullException.ThrowIfNull(blocks);
         _blockNames = SystemMonitorBlockNames.Normalize(blocks);
         _showWanIp = showWanIp;
+        _widgetKey = widgetKey;
         RebuildBlocks();
     }
 
@@ -263,7 +266,10 @@ public sealed class SystemMonitorSurface : FrameworkElement
 
         _visuals.Clear();
         _blocks.Clear();
-        var plan = SystemMonitorLayout.Build(_blockNames, _showWanIp);
+        var plan = _widgetKey is null
+            ? SystemMonitorLayout.Build(_blockNames, _showWanIp)
+            : SystemMonitorLayout.BuildWidgets(_blockNames, _showWanIp).FirstOrDefault(w => w.Key == _widgetKey)?.Plan
+              ?? SystemMonitorLayout.Build([], _showWanIp);
         _designSize = plan.DesignSize;
         foreach (var slot in plan.Slots)
         {

@@ -164,7 +164,7 @@ public class SystemMonitorStatePersistenceTests
         Assert.True(JsonNode.DeepEquals(pagesNode, rewritten), rewritten.ToJsonString());
     }
 
-    /// <summary>Verifies that the current schema revision is 2 and writes the monitor key only when a page has one (no appearance key while it follows the theme).</summary>
+    /// <summary>Verifies that the current schema revision is 3 and writes the monitor key only when a page has one (no appearance key while it follows the theme).</summary>
     [Fact]
     public void ToDto_PageWithoutMonitor_OmitsKey_PageWithMonitor_WritesIt()
     {
@@ -180,7 +180,8 @@ public class SystemMonitorStatePersistenceTests
         Assert.True(monitor["wanIp"]!.GetValue<bool>());
         Assert.Equal(ExpectedDefaultBlocks, monitor["blocks"]!.AsArray().Select(b => b!.GetValue<string>()).ToArray());
         Assert.False(monitor.AsObject().ContainsKey("appearance"));
-        Assert.Equal(2, DesktopOrganizer.Services.Storage.StateEnvelope.CurrentSchemaRevision);
+        Assert.False(monitor.AsObject().ContainsKey("widgets"));
+        Assert.Equal(3, DesktopOrganizer.Services.Storage.StateEnvelope.CurrentSchemaRevision);
     }
 
     /// <summary>Verifies that the revision-2 golden fixture round-trips with the appearance object, including its unknown sub-key, intact.</summary>
@@ -226,6 +227,57 @@ public class SystemMonitorStatePersistenceTests
         }
 
         Assert.True(JsonNode.DeepEquals(r1, r2));
+    }
+
+    /// <summary>Verifies that the revision-3 golden fixture round-trips: widget geometries (an unknown widget and its unknown key included) and every color.</summary>
+    [Fact]
+    public void R3Fixture_PagesSection_RoundTripsLosslessly()
+    {
+        var pagesNode = LoadFixturePages("v7-r3-full.json");
+
+        var written = RoundTripPages(pagesNode);
+
+        Assert.True(JsonNode.DeepEquals(pagesNode, written), written.ToJsonString());
+    }
+
+    /// <summary>Verifies the revision-3 widgets and colors are mapped onto the model.</summary>
+    [Fact]
+    public void R3Fixture_MapsWidgetsAndColors()
+    {
+        var monitor = PagesStateMapper.FromDto(LoadFixturePages("v7-r3-full.json").Deserialize<PagesStateDto>(StateJson.Options)).Pages
+            .Single(p => p.Id == "work").SystemMonitor!;
+
+        Assert.Equal(40, monitor.Widgets["clock"].X);
+        Assert.Equal(278, monitor.Widgets["clock"].Width);
+        Assert.True(monitor.Widgets.ContainsKey("futureWidget"));
+        Assert.Equal("#202020", monitor.Appearance.BackgroundColor);
+        Assert.Equal("#FF4040", monitor.Appearance.DotColor);
+        Assert.Equal("#FF99A4", monitor.Appearance.LoadHighColor);
+    }
+
+    /// <summary>Verifies the revision-3 fixture differs from revision 2 only by the revision number, the widgets key and the new colors.</summary>
+    [Fact]
+    public void R3Fixture_DiffersFromR2_OnlyByRevisionWidgetsAndColors()
+    {
+        var r2 = LoadFixture("v7-r2-full.json");
+        var r3 = LoadFixture("v7-r3-full.json");
+
+        r2.Remove("schemaRevision");
+        r3.Remove("schemaRevision");
+        foreach (var item in r3["pages"]!["items"]!.AsArray())
+        {
+            if (item!["systemMonitor"] is JsonObject monitor)
+            {
+                monitor.Remove("widgets");
+                var appearance = monitor["appearance"]!.AsObject();
+                foreach (var key in new[] { "backgroundColor", "uploadColor", "mapColor", "dotColor", "loadLowColor", "loadMediumColor", "loadHighColor" })
+                {
+                    appearance.Remove(key);
+                }
+            }
+        }
+
+        Assert.True(JsonNode.DeepEquals(r2, r3));
     }
 
     /// <summary>Verifies the effective card opacity is clamped and that non-finite values fall back to the default.</summary>

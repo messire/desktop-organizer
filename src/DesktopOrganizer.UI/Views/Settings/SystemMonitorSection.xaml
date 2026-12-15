@@ -89,6 +89,40 @@
         <TextBlock Text="{loc:Loc Settings_SystemMonitor_Appearance_Header}" Style="{StaticResource Settings.GroupHeader}"/>
         <StackPanel IsEnabled="{Binding SystemMonitor.HasMonitor}">
             <controls:PanelColorEditor DataContext="{Binding SystemMonitor.Colors}"/>
+            <!-- The monitor's other colors (revision 3): empty follows the theme / the preset above. -->
+            <controls:SettingsCard Header="{loc:Loc Settings_SystemMonitor_Colors_Header}"
+                                    Description="{loc:Loc Settings_SystemMonitor_Colors_Description}">
+                <ItemsControl ItemsSource="{Binding SystemMonitor.ExtraColors}" Margin="0,6,0,0"
+                              AutomationProperties.Name="{loc:Loc Settings_SystemMonitor_Colors_Header}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="110"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="ColorLabel" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap"
+                                           Text="{loc:LocBinding LabelKey, Converter={StaticResource LocKey}}"/>
+                                <TextBox Grid.Column="1" Margin="8,0" VerticalAlignment="Center"
+                                         AutomationProperties.LabeledBy="{Binding ElementName=ColorLabel}"
+                                         ToolTip="{loc:Loc Common_HexColor_Hint}"
+                                         Text="{Binding Hex, UpdateSourceTrigger=LostFocus}"/>
+                                <Border Grid.Column="2" Width="24" Height="24" Margin="0,0,8,0" CornerRadius="3"
+                                        BorderBrush="{DynamicResource Theme.Stroke.Control}" BorderThickness="1"
+                                        Background="{Binding Hex, Converter={StaticResource HexBrush}}"/>
+                                <Button Grid.Column="3" Content="{loc:Loc Common_CustomColor_Button}" Padding="8,4"
+                                        Command="{Binding PickCommand}"/>
+                                <Button Grid.Column="4" Margin="6,0,0,0" Padding="8,4"
+                                        Content="{loc:Loc Settings_SystemMonitor_Color_Theme_Button}"
+                                        Command="{Binding ResetCommand}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </controls:SettingsCard>
             <controls:SettingsCard Header="{loc:Loc Common_SurfaceOpacity_Header}">
                 <controls:SettingsCard.ActionContent>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">

@@ -7,7 +7,7 @@ namespace DesktopOrganizer.Tests.Fakes;
 internal sealed class FakeSystemMonitorView : ISystemMonitorView
 {
     /// <inheritdoc />
-    public event Action<SystemMonitorGeometry>? GeometryChanged;
+    public event Action<string?, SystemMonitorGeometry>? GeometryChanged;
 
     /// <summary>Gets a value indicating whether the window is currently shown.</summary>
     public bool IsShown { get; private set; }
@@ -62,5 +62,6 @@ internal sealed class FakeSystemMonitorView : ISystemMonitorView
 
     /// <summary>Simulates the user finishing a move/resize gesture.</summary>
     /// <param name="geometry">The new geometry.</param>
-    public void RaiseGeometryChanged(SystemMonitorGeometry geometry) => GeometryChanged?.Invoke(geometry);
+    /// <param name="widget">The widget moved, or <see langword="null"/> for the whole strip.</param>
+    public void RaiseGeometryChanged(SystemMonitorGeometry geometry, string? widget = null) => GeometryChanged?.Invoke(widget, geometry);
 }

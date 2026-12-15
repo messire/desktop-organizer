@@ -53,8 +53,13 @@ internal static class StateEnvelope
     /// Revision 2 adds exactly one optional key, <c>pages.items[].systemMonitor.appearance</c> (the monitor's own accent,
     /// text color and card opacity, ADR-051); a revision-1 build keeps it in <c>SystemMonitorStateDto.Extras</c>.
     /// </para>
+    /// <para>
+    /// Revision 3 adds <c>pages.items[].systemMonitor.widgets</c> (per-widget window geometry) and the further optional color
+    /// keys of <c>systemMonitor.appearance</c> (background, upload, map, dot, load low/medium/high; ADR-051); a revision-2
+    /// build keeps them in the extension-data bags of the same objects.
+    /// </para>
     /// </summary>
-    public const int CurrentSchemaRevision = 2;
+    public const int CurrentSchemaRevision = 3;
 
     /// <summary>
     /// The synthetic schema version legacy <c>user.config</c> data is treated as being "at" once

@@ -4,6 +4,9 @@ Versions follow SemVer: patch for fixes only, minor for backward-compatible feat
 
 ## [Unreleased]
 
+## [1.2.0-preview.2] — 2026-12-15
+- Fixed: installing an update while the app was running closed the app and then silently aborted, leaving the old version in place. The installer now waits for the app to exit correctly.
+
 ## [1.2.0-preview.1] — 2026-12-15
 - Added a system monitor on the desktop (one per page): clock, disks, per-core CPU, network graph, top-10 processes by CPU/GPU/RAM, LAN/WAN IP, ping and a world map. It costs a fraction of a percent of CPU, sleeps when its page is inactive, the session is locked or the display is off, and is configured in the Settings window. The WAN IP lookup (api.ipify.org) is off by default; the ping host is configurable (default 1.1.1.1).
 - State schema stays v7 and gains additive revision 1 (`pages.items[].systemMonitor`, no migration): this is a minor release. An older v7 build opens the file and keeps the monitor data, but does not show the monitor.

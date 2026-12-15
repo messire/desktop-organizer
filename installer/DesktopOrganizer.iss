@@ -242,7 +242,7 @@ var
 procedure ShutdownWaitTick(ProgressPage: TOutputMarqueeProgressWizardPage);
 begin
   if ProgressPage <> nil then
-    ProgressPage.SetProgress(0, 0); // a marquee page has no real position/max — this call's job is the message pump, not a percentage
+    ProgressPage.Animate; // a marquee page has no position: SetProgress raises "Cannot call TOutputMarqueeProgressWizardPage.SetProgress" and aborted every upgrade over a running app
   Sleep(250);
 end;
 

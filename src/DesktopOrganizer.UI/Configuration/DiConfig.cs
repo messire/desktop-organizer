@@ -220,7 +220,10 @@ public static class DiConfig
                 sp.GetRequiredService<IPageManager>(),
                 sp.GetRequiredService<IApplicationStateService>(),
                 sp.GetRequiredService<ISystemMetricsService>(),
-                () => new SystemMonitorWidgetGroup(() => sp.GetRequiredService<SystemMonitorWindow>(), sp.GetRequiredService<IMonitorService>()),
+                () => new SystemMonitorWidgetGroup(
+                    () => sp.GetRequiredService<SystemMonitorWindow>(),
+                    sp.GetRequiredService<IMonitorService>(),
+                    buffer => sp.GetRequiredService<IWindowManager>().CollectOtherPanelBounds(null, buffer)),
                 sp.GetRequiredService<ISessionLockNotifier>(),
                 sp.GetRequiredService<IDisplayPowerMonitor>()));
         services.AddSingleton<SystemMonitorSettingsViewModel>();

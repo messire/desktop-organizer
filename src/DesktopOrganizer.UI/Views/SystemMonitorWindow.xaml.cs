@@ -35,6 +35,9 @@ public partial class SystemMonitorWindow : Window
     private readonly Action _removeMonitor;
     private readonly DesktopBandKeeper _bandKeeper;
 
+    // The other widgets' cards and the panels, taken once when a drag starts (nothing else moves while the mouse is captured).
+    private readonly List<Rect> _dragObstacles = [];
+
     private SystemMonitorState _state = new();
     private Rect _desktopBounds;
     private bool _running;
@@ -120,6 +123,26 @@ public partial class SystemMonitorWindow : Window
     /// the whole strip. Set before <see cref="Initialize"/>; the geometry in the state passed in is this widget's.
     /// </summary>
     internal string? WidgetKey { get; set; }
+
+    /// <summary>
+    /// Gets or sets what this widget must keep its distance from while it is dragged: fills the list with the other widgets'
+    /// cards and the panels, in desktop DIP. Set by the widget group; <see langword="null"/> means no neighbours.
+    /// </summary>
+    internal Action<SystemMonitorWindow, List<Rect>>? CollectObstacles { get; set; }
+
+    /// <summary>Gets the visible card in desktop DIP: the window without its transparent widget margin.</summary>
+    internal Rect CardBounds
+    {
+        get
+        {
+            var inset = CardInset();
+            return new Rect(
+                _desktopBounds.X + inset,
+                _desktopBounds.Y + inset,
+                Math.Max(0, _desktopBounds.Width - (2 * inset)),
+                Math.Max(0, _desktopBounds.Height - (2 * inset)));
+        }
+    }
 
     /// <summary>Applies the state for the first time: blocks, WAN line, placement (<see cref="SystemMonitorState.Geometry"/>). Does not show the window.</summary>
     /// <param name="state">The monitor state, its geometry being this window's.</param>
@@ -296,6 +319,8 @@ public partial class SystemMonitorWindow : Window
         Frame.AccentBrush = palette.FrameAccent;
         Frame.SurfaceBrush = palette.Card;
     }
+
+    private double CardInset() => WidgetKey is null ? 0 : SystemMonitorLayout.WidgetMargin * Surface.ScaleFor(Surface.RenderSize);
 
     private void UpdateFrameMargin()
     {
@@ -476,12 +501,26 @@ public partial class SystemMonitorWindow : Window
             }
 
             _dragStarted = true;
+            _dragObstacles.Clear();
+            CollectObstacles?.Invoke(this, _dragObstacles);
             UpdateFrameState();
         }
 
         var topLeft = DragPositionCalculator.ResolveDesktopTopLeft(
             _dragStartTopLeftPx, _dragStartScreenCursor, currentScreenCursor, _desktopScale.Current);
-        var proposed = new Rect(topLeft, _gestureOrigin.Size);
+
+        // Snap the visible card, not the window: its transparent margin must not count towards the gap.
+        var inset = CardInset();
+        var card = CardBounds;
+        var cardTopLeft = SystemMonitorSnap.Resolve(
+            card,
+            new Point(topLeft.X + inset, topLeft.Y + inset),
+            _dragObstacles,
+            _appSettings.GridSize,
+            _appSettings.GridSnapDistance,
+            _appSettings.MonitorWidgetGap,
+            freeMove: (Keyboard.Modifiers & ModifierKeys.Alt) != 0);
+        var proposed = new Rect(new Point(cardTopLeft.X - inset, cardTopLeft.Y - inset), _gestureOrigin.Size);
         _desktopBounds = SystemMonitorPlacement.ClampMove(proposed, _monitors);
         PanelWindowCoordinates.WriteDesktopPosition(this, _desktopBounds.TopLeft, _desktopScale.Current);
     }

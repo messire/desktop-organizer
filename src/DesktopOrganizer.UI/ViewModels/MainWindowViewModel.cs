@@ -219,6 +219,13 @@ public class MainWindowViewModel : INotifyPropertyChanged
         set => GlobalDefaults.GridSnapDistance = value;
     }
 
+    /// <summary>Minimum distance (px) between system monitor widgets (Layout &amp; snapping section).</summary>
+    public int MonitorWidgetGap
+    {
+        get => GlobalDefaults.MonitorWidgetGap;
+        set => GlobalDefaults.MonitorWidgetGap = value;
+    }
+
     /// <summary>
     /// Which panel move/resize gestures remain available outside Edit Layout mode
     /// (docs/PLANS/phase-6-edit-layout-ux.md §1 D-2).

@@ -103,6 +103,36 @@
             </Grid>
         </Border>
 
+        <!-- Minimum distance between system monitor widgets (monitor widgets only; panels keep their own rules). -->
+        <Border Style="{StaticResource Settings.CardBorder}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="50"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2">
+                    <TextBlock Text="{loc:Loc Settings_Layout_MonitorWidgetGap_Header}" Style="{StaticResource Settings.CardHeader}"/>
+                    <TextBlock Style="{StaticResource Settings.CardDescription}"
+                               Text="{loc:Loc Settings_Layout_MonitorWidgetGap_Description}"/>
+                </StackPanel>
+
+                <Slider Grid.Row="1" Grid.Column="0" Margin="0,10,12,0"
+                        Minimum="0" Maximum="48" TickFrequency="4"
+                        SmallChange="1" LargeChange="4"
+                        AutomationProperties.Name="{loc:Loc Settings_Layout_MonitorWidgetGap_Header}"
+                        Value="{Binding MonitorWidgetGap, Mode=TwoWay}"
+                        VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,10,0,0"
+                           Text="{loc:LocBinding MonitorWidgetGap, FormatKey=Common_ValuePx_Format}"
+                           VerticalAlignment="Center" TextAlignment="Right"/>
+            </Grid>
+        </Border>
+
         <!-- Snap panel size to icon grid -->
         <controls:SettingsCard Header="{loc:Loc Settings_Layout_SnapResizeToIconGrid_Header}"
                                 Description="{loc:Loc Settings_Layout_SnapResizeToIconGrid_Description}">

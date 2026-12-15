@@ -170,6 +170,18 @@ namespace DesktopOrganizer.UI.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("8")]
+        public int MonitorWidgetGap {
+            get {
+                return ((int)(this["MonitorWidgetGap"]));
+            }
+            set {
+                this["MonitorWidgetGap"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("False")]
         public bool HasShownMoveHint {
             get {

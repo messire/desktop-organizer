@@ -802,7 +802,7 @@
     <value>Requires “Snap panel position to grid” to be on.</value>
   </data>
   <data name="Settings_Layout_MonitorWidgetGap_Description" xml:space="preserve">
-    <value>Gap the system monitor widgets keep from each other and from panels while you drag them. They dock at exactly this distance; hold Alt to move a widget freely. Panels are not affected.</value>
+    <value>Gap widgets keep from each other and from panels while dragged. Alt moves a widget freely.</value>
   </data>
   <data name="Settings_Layout_MonitorWidgetGap_Header" xml:space="preserve">
     <value>Minimum distance between monitor widgets</value>

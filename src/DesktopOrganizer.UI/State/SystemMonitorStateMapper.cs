@@ -20,26 +20,9 @@ internal static class SystemMonitorStateMapper
             return null;
         }
 
-        var geometry = dto.Geometry ?? new PanelGeometryDto();
-
         return new SystemMonitorState
         {
-            Geometry = new SystemMonitorGeometry
-            {
-                X = geometry.X,
-                Y = geometry.Y,
-                Width = geometry.Width,
-                Height = geometry.Height,
-                MonitorDeviceId = geometry.MonitorDeviceId,
-                WindowState = geometry.WindowState ?? nameof(System.Windows.WindowState.Normal),
-                IsRolledUp = geometry.IsRolledUp,
-                IsVisible = geometry.IsVisible,
-                GeometryMode = geometry.GeometryMode ?? "LegacyFreeform",
-                WidthSpanUnits = geometry.WidthSpanUnits,
-                HeightSpanUnits = geometry.HeightSpanUnits,
-                SizingMode = geometry.SizingMode ?? "Manual",
-                Extras = CopyOrNull(geometry.Extras),
-            },
+            Geometry = GeometryFromDto(dto.Geometry ?? new PanelGeometryDto()),
             Blocks = dto.Blocks is null
                 ? SystemMonitorState.DefaultBlocks
                 : [.. dto.Blocks.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b!)],
@@ -48,12 +31,23 @@ internal static class SystemMonitorStateMapper
             Appearance = dto.Appearance is { } a
                 ? new SystemMonitorAppearance
                 {
-                    AccentColor = string.IsNullOrWhiteSpace(a.AccentColor) ? null : a.AccentColor,
-                    TextColor = string.IsNullOrWhiteSpace(a.TextColor) ? null : a.TextColor,
+                    AccentColor = Blank(a.AccentColor),
+                    TextColor = Blank(a.TextColor),
                     SurfaceOpacity = a.SurfaceOpacity,
+                    BackgroundColor = Blank(a.BackgroundColor),
+                    UploadColor = Blank(a.UploadColor),
+                    MapColor = Blank(a.MapColor),
+                    DotColor = Blank(a.DotColor),
+                    LoadLowColor = Blank(a.LoadLowColor),
+                    LoadMediumColor = Blank(a.LoadMediumColor),
+                    LoadHighColor = Blank(a.LoadHighColor),
                     Extras = CopyOrNull(a.Extras),
                 }
                 : SystemMonitorAppearance.Theme,
+            Widgets = dto.Widgets is null
+                ? new Dictionary<string, SystemMonitorGeometry>()
+                : dto.Widgets.Where(w => !string.IsNullOrWhiteSpace(w.Key) && w.Value is not null)
+                    .ToDictionary(w => w.Key, w => GeometryFromDto(w.Value), StringComparer.Ordinal),
             Extras = CopyOrNull(dto.Extras),
         };
     }
@@ -67,26 +61,9 @@ internal static class SystemMonitorStateMapper
             return null;
         }
 
-        var g = state.Geometry;
-
         return new SystemMonitorStateDto
         {
-            Geometry = new PanelGeometryDto
-            {
-                X = g.X,
-                Y = g.Y,
-                Width = g.Width,
-                Height = g.Height,
-                MonitorDeviceId = g.MonitorDeviceId,
-                WindowState = g.WindowState,
-                IsRolledUp = g.IsRolledUp,
-                IsVisible = g.IsVisible,
-                GeometryMode = g.GeometryMode,
-                WidthSpanUnits = g.WidthSpanUnits,
-                HeightSpanUnits = g.HeightSpanUnits,
-                SizingMode = g.SizingMode,
-                Extras = CopyOrNull(g.Extras),
-            },
+            Geometry = GeometryToDto(state.Geometry),
             Blocks = [.. state.Blocks],
             PingHost = state.PingHost,
             WanIp = state.WanIp,
@@ -96,12 +73,56 @@ internal static class SystemMonitorStateMapper
                     AccentColor = a.AccentColor,
                     TextColor = a.TextColor,
                     SurfaceOpacity = a.SurfaceOpacity,
+                    BackgroundColor = a.BackgroundColor,
+                    UploadColor = a.UploadColor,
+                    MapColor = a.MapColor,
+                    DotColor = a.DotColor,
+                    LoadLowColor = a.LoadLowColor,
+                    LoadMediumColor = a.LoadMediumColor,
+                    LoadHighColor = a.LoadHighColor,
                     Extras = CopyOrNull(a.Extras),
                 }
                 : null,
+            Widgets = state.Widgets.Count == 0 ? null : state.Widgets.ToDictionary(w => w.Key, w => GeometryToDto(w.Value), StringComparer.Ordinal),
             Extras = CopyOrNull(state.Extras),
         };
     }
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+    private static SystemMonitorGeometry GeometryFromDto(PanelGeometryDto geometry) => new()
+    {
+        X = geometry.X,
+        Y = geometry.Y,
+        Width = geometry.Width,
+        Height = geometry.Height,
+        MonitorDeviceId = geometry.MonitorDeviceId,
+        WindowState = geometry.WindowState ?? nameof(System.Windows.WindowState.Normal),
+        IsRolledUp = geometry.IsRolledUp,
+        IsVisible = geometry.IsVisible,
+        GeometryMode = geometry.GeometryMode ?? "LegacyFreeform",
+        WidthSpanUnits = geometry.WidthSpanUnits,
+        HeightSpanUnits = geometry.HeightSpanUnits,
+        SizingMode = geometry.SizingMode ?? "Manual",
+        Extras = CopyOrNull(geometry.Extras),
+    };
+
+    private static PanelGeometryDto GeometryToDto(SystemMonitorGeometry g) => new()
+    {
+        X = g.X,
+        Y = g.Y,
+        Width = g.Width,
+        Height = g.Height,
+        MonitorDeviceId = g.MonitorDeviceId,
+        WindowState = g.WindowState,
+        IsRolledUp = g.IsRolledUp,
+        IsVisible = g.IsVisible,
+        GeometryMode = g.GeometryMode,
+        WidthSpanUnits = g.WidthSpanUnits,
+        HeightSpanUnits = g.HeightSpanUnits,
+        SizingMode = g.SizingMode,
+        Extras = CopyOrNull(g.Extras),
+    };
 
     private static Dictionary<string, JsonElement>? CopyOrNull(IReadOnlyDictionary<string, JsonElement>? source)
         => source is { Count: > 0 } ? new Dictionary<string, JsonElement>(source) : null;

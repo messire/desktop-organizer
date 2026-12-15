@@ -36,6 +36,12 @@ internal sealed class SystemMonitorStateDto
     public SystemMonitorAppearanceDto? Appearance { get; set; }
 
     /// <summary>
+    /// Revision 3: the geometry of each widget window, by widget key (the same keys and meaning as <see cref="Geometry"/>), or
+    /// <see langword="null"/> when the key is absent (every widget sits where it does in the strip). Unknown widget keys are kept.
+    /// </summary>
+    public Dictionary<string, PanelGeometryDto>? Widgets { get; set; }
+
+    /// <summary>
     /// Unknown JSON keys of this object, captured on load and written back verbatim on save (ADR-024 Amendment
     /// "Additive revisions"). Keys are written exactly as read (no naming policy). <see langword="null"/> when there are none.
     /// </summary>

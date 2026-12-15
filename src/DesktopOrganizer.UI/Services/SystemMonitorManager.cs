@@ -275,11 +275,13 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
         {
             var view = _viewFactory();
             entry = new Entry(view, state);
-            view.GeometryChanged += geometry => OnGeometryChanged(page, geometry);
+            view.GeometryChanged += (widget, geometry) => OnGeometryChanged(page, widget, geometry);
             view.Initialize(state);
             _entries[page] = entry;
         }
-        else if (entry.State.WanIp != state.WanIp || entry.State.Appearance != state.Appearance || !entry.State.Blocks.SequenceEqual(state.Blocks))
+        else if (entry.State.WanIp != state.WanIp
+            || entry.State.Appearance != state.Appearance
+            || !entry.State.Blocks.SequenceEqual(state.Blocks))
         {
             entry.View.UpdateConfiguration(state);
         }
@@ -300,14 +302,16 @@ internal sealed class SystemMonitorManager : ISystemMonitorManager, IDisposable
         entry.View.Present();
     }
 
-    private void OnGeometryChanged(string page, SystemMonitorGeometry geometry)
+    private void OnGeometryChanged(string page, string? widget, SystemMonitorGeometry geometry)
     {
         if (StateOf(page) is not { } state)
         {
             return;
         }
 
-        var updated = state with { Geometry = geometry };
+        var updated = widget is null
+            ? state with { Geometry = geometry }
+            : state with { Widgets = new Dictionary<string, SystemMonitorGeometry>(state.Widgets, StringComparer.Ordinal) { [widget] = geometry } };
         _pages.SetSystemMonitor(page, updated);
         if (_entries.TryGetValue(page, out var entry))
         {

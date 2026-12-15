@@ -1237,6 +1237,36 @@
   <data name="Settings_SystemMonitor_ResetAppearance_Description" xml:space="preserve">
     <value>Return the monitor's colors and opacity to the app theme.</value>
   </data>
+  <data name="Settings_SystemMonitor_Colors_Header" xml:space="preserve">
+    <value>More colors</value>
+  </data>
+  <data name="Settings_SystemMonitor_Colors_Description" xml:space="preserve">
+    <value>Empty means the color follows the preset above.</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Theme_Button" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Background" xml:space="preserve">
+    <value>Card background</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Upload" xml:space="preserve">
+    <value>Upload graph</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Map" xml:space="preserve">
+    <value>Map</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Dot" xml:space="preserve">
+    <value>Location dot</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_LoadLow" xml:space="preserve">
+    <value>Load: low</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_LoadMedium" xml:space="preserve">
+    <value>Load: medium</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_LoadHigh" xml:space="preserve">
+    <value>Load: high</value>
+  </data>
   <data name="Settings_SystemMonitor_WanIp_Header" xml:space="preserve">
     <value>Show WAN IP and location</value>
   </data>

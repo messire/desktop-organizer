@@ -1232,6 +1232,36 @@
   <data name="Settings_SystemMonitor_ResetAppearance_Description" xml:space="preserve">
     <value>Вернуть цвета и прозрачность монитора к теме приложения.</value>
   </data>
+  <data name="Settings_SystemMonitor_Colors_Header" xml:space="preserve">
+    <value>Другие цвета</value>
+  </data>
+  <data name="Settings_SystemMonitor_Colors_Description" xml:space="preserve">
+    <value>Пустое поле — цвет подбирается под выбранный выше пресет.</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Theme_Button" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Background" xml:space="preserve">
+    <value>Фон карточек</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Upload" xml:space="preserve">
+    <value>График отдачи</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Map" xml:space="preserve">
+    <value>Карта</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Dot" xml:space="preserve">
+    <value>Точка местоположения</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_LoadLow" xml:space="preserve">
+    <value>Нагрузка: низкая</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_LoadMedium" xml:space="preserve">
+    <value>Нагрузка: средняя</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_LoadHigh" xml:space="preserve">
+    <value>Нагрузка: высокая</value>
+  </data>
   <data name="Settings_SystemMonitor_WanIp_Header" xml:space="preserve">
     <value>Показывать внешний IP и место</value>
   </data>

@@ -27,6 +27,61 @@ public class SystemMonitorLayoutTests
         Assert.True(map.Bounds.Contains(map.Content));
     }
 
+    /// <summary>Every block lands in exactly one widget; map, address and ping share the info widget; each widget's slots sit inside its own design size.</summary>
+    [Fact]
+    public void BuildWidgets_OneWindowPerBlock_InfoCardShared()
+    {
+        var blocks = SystemMonitorBlockNames.Normalize(SystemMonitorState.DefaultBlocks);
+
+        var widgets = SystemMonitorLayout.BuildWidgets(blocks, showWanIp: true);
+
+        Assert.Equal(new[] { "clock", "disks", "cpu", "net", "topCpu", "topGpu", "topRam", SystemMonitorLayout.InfoWidget }, widgets.Select(w => w.Key));
+        var info = widgets.Single(w => w.Key == SystemMonitorLayout.InfoWidget);
+        Assert.Equal(new[] { "map", "ip", "ping" }, info.Plan.Slots.Select(s => s.Name).OrderBy(n => n == "map" ? 0 : n == "ip" ? 1 : 2));
+        foreach (var widget in widgets)
+        {
+            var area = new Rect(widget.Plan.DesignSize);
+            Assert.All(widget.Plan.Slots, s => Assert.True(area.Contains(s.Bounds), $"{widget.Key}: {s.Bounds} outside {area}"));
+            Assert.Equal(widget.StripRect.Size, widget.Plan.DesignSize);
+        }
+    }
+
+    /// <summary>Neighbouring widgets touch without overlapping, so the default arrangement looks like the strip.</summary>
+    [Fact]
+    public void BuildWidgets_NeighboursDoNotOverlap()
+    {
+        var widgets = SystemMonitorLayout.BuildWidgets(SystemMonitorBlockNames.Normalize(SystemMonitorState.DefaultBlocks), showWanIp: false);
+
+        for (var i = 0; i < widgets.Count; i++)
+        {
+            for (var j = i + 1; j < widgets.Count; j++)
+            {
+                var overlap = Rect.Intersect(widgets[i].StripRect, widgets[j].StripRect);
+                Assert.True(overlap.IsEmpty || overlap.Width * overlap.Height < 0.001, $"{widgets[i].Key} overlaps {widgets[j].Key}");
+            }
+        }
+    }
+
+    /// <summary>A widget never moved starts at its place in the strip, at the strip's position and scale.</summary>
+    [Fact]
+    public void WidgetGroup_DefaultGeometry_FollowsStripPlacementAndScale()
+    {
+        var monitors = Monitors(new MonitorInfo("DISPLAY1", new Rect(0, 0, 4000, 2000), new Rect(0, 0, 4000, 1960), true));
+        var blocks = SystemMonitorBlockNames.Normalize(SystemMonitorState.DefaultBlocks);
+        var strip = SystemMonitorLayout.Build(blocks, false).DesignSize;
+        var state = new SystemMonitorState
+        {
+            Geometry = new SystemMonitorGeometry { X = 100, Y = 200, Width = (int)strip.Width / 2, Height = (int)strip.Height / 2 },
+        };
+        var widget = SystemMonitorLayout.BuildWidgets(blocks, false).Single(w => w.Key == "topCpu");
+
+        var geometry = DesktopOrganizer.UI.Views.SystemMonitorWidgetGroup.DefaultGeometry(state, widget, strip, monitors.Object);
+
+        Assert.Equal((int)Math.Round(100 + (widget.StripRect.X / 2)), geometry.X);
+        Assert.Equal((int)Math.Round(200 + (widget.StripRect.Y / 2)), geometry.Y);
+        Assert.Equal((int)Math.Round(widget.StripRect.Width / 2), geometry.Width);
+    }
+
     /// <summary>A map without text keeps the whole card.</summary>
     [Fact]
     public void Build_MapAlone_UsesWholeCard()

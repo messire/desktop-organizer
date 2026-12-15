@@ -11,6 +11,12 @@
 /// <param name="Content">The part of the card the block's graphic may use (the map: left of the address/ping column); empty means the whole card.</param>
 internal sealed record SystemMonitorSlot(string Name, Rect Bounds, bool DrawsChrome, Point TextOrigin, double TextRight = 0, Rect Content = default);
 
+/// <summary>One widget of the monitor (ADR-051 amendment 2026-12-15): a block, or the map/address/ping card, shown in its own window.</summary>
+/// <param name="Key">The widget key, also its key in the persisted <c>systemMonitor.widgets</c> map (see <see cref="SystemMonitorLayout.WidgetKeyOf"/>).</param>
+/// <param name="StripRect">Where the widget sits in the full strip, in strip design units (its default placement).</param>
+/// <param name="Plan">The widget's own arrangement, its slots moved to its own origin.</param>
+internal sealed record SystemMonitorWidgetPlan(string Key, Rect StripRect, SystemMonitorLayoutPlan Plan);
+
 /// <summary>The computed arrangement of the enabled blocks.</summary>
 /// <param name="Slots">One slot per enabled block, in drawing order.</param>
 /// <param name="DesignSize">Size of the whole strip, in design units.</param>
@@ -30,6 +36,9 @@ internal static class SystemMonitorLayout
     /// <summary>Height of one text line of the address/ping blocks.</summary>
     public const double LineHeight = 20;
 
+    /// <summary>The widget key of the map, address and ping card (the three share one card).</summary>
+    public const string InfoWidget = "info";
+
     private const double Pad = 8;
     private const double Gap = 8;
     private const double LeftColumnWidth = 262;
@@ -42,7 +51,49 @@ internal static class SystemMonitorLayout
     private const double ClockHeight = 84;
     private const double TopRowHeight = 160;
     private const double TextPad = 12;
+    private const double WidgetMargin = Gap / 2;
     private const double MapTextWidth = 215;
+
+    /// <summary>The widget a block belongs to: the map, address and ping blocks share <see cref="InfoWidget"/>, every other block is its own.</summary>
+    /// <param name="block">Canonical block name.</param>
+    /// <returns>The widget key.</returns>
+    public static string WidgetKeyOf(string block)
+        => block is SystemMonitorBlockNames.Map or SystemMonitorBlockNames.Ip or SystemMonitorBlockNames.Ping ? InfoWidget : block;
+
+    /// <summary>
+    /// Splits the strip into widgets: each one keeps the size it has in the strip (so the default arrangement looks exactly
+    /// like the strip) plus a <see cref="WidgetMargin"/> margin (half the gap, so neighbours touch), with its slots moved to its own origin.
+    /// </summary>
+    /// <param name="blocks">Canonical, de-duplicated block names in display order.</param>
+    /// <param name="showWanIp">Whether the address block shows a WAN line.</param>
+    /// <returns>The widgets, in strip order.</returns>
+    public static IReadOnlyList<SystemMonitorWidgetPlan> BuildWidgets(IReadOnlyList<string> blocks, bool showWanIp)
+    {
+        var strip = Build(blocks, showWanIp);
+        var result = new List<SystemMonitorWidgetPlan>();
+        foreach (var group in strip.Slots.GroupBy(s => WidgetKeyOf(s.Name)))
+        {
+            var bounds = Rect.Empty;
+            foreach (var slot in group)
+            {
+                bounds.Union(slot.Bounds);
+            }
+
+            var rect = new Rect(bounds.X - WidgetMargin, bounds.Y - WidgetMargin, bounds.Width + (2 * WidgetMargin), bounds.Height + (2 * WidgetMargin));
+            var dx = -rect.X;
+            var dy = -rect.Y;
+            var slots = group.Select(s => s with
+            {
+                Bounds = Offset(s.Bounds, dx, dy),
+                TextOrigin = s.TextOrigin == default ? default : new Point(s.TextOrigin.X + dx, s.TextOrigin.Y + dy),
+                TextRight = s.TextRight == 0 ? 0 : s.TextRight + dx,
+                Content = s.Content == default ? default : Offset(s.Content, dx, dy),
+            }).ToList();
+            result.Add(new SystemMonitorWidgetPlan(group.Key, rect, new SystemMonitorLayoutPlan(slots, rect.Size)));
+        }
+
+        return result;
+    }
 
     /// <summary>Builds the arrangement for the enabled blocks.</summary>
     /// <param name="blocks">Canonical, de-duplicated block names in display order (see <see cref="SystemMonitorBlockNames.Normalize"/>).</param>
@@ -80,6 +131,8 @@ internal static class SystemMonitorLayout
         var width = slots.Count == 0 ? 2 * Pad : x - Gap + Pad;
         return new SystemMonitorLayoutPlan(slots, new Size(width, DesignHeight));
     }
+
+    private static Rect Offset(Rect rect, double dx, double dy) => new(rect.X + dx, rect.Y + dy, rect.Width, rect.Height);
 
     private static double AddCluster(List<SystemMonitorSlot> slots, IReadOnlyList<string> blocks, double x, double innerHeight)
     {

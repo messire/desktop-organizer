@@ -61,8 +61,18 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
             () => _appearance.TextColor ?? PanelColorPresets.Default.DarkModeTextHex,
             text => UpdateAppearance(a => a with { TextColor = text }),
             (accent, text) => UpdateAppearance(a => a with { AccentColor = accent, TextColor = text }),
-            () => UpdateAppearance(a => a with { AccentColor = null, TextColor = null, SurfaceOpacity = null }),
+            () => UpdateAppearance(a => a with { AccentColor = null, TextColor = null, SurfaceOpacity = null, BackgroundColor = null, UploadColor = null, MapColor = null, DotColor = null, LoadLowColor = null, LoadMediumColor = null, LoadHighColor = null }),
             "Settings_SystemMonitor_ResetAppearance_Description");
+        ExtraColors =
+        [
+            new SystemMonitorColorOption("Settings_SystemMonitor_Color_Background", () => _appearance.BackgroundColor, v => UpdateAppearance(a => a with { BackgroundColor = v }), colorPicker),
+            new SystemMonitorColorOption("Settings_SystemMonitor_Color_Upload", () => _appearance.UploadColor, v => UpdateAppearance(a => a with { UploadColor = v }), colorPicker),
+            new SystemMonitorColorOption("Settings_SystemMonitor_Color_Map", () => _appearance.MapColor, v => UpdateAppearance(a => a with { MapColor = v }), colorPicker),
+            new SystemMonitorColorOption("Settings_SystemMonitor_Color_Dot", () => _appearance.DotColor, v => UpdateAppearance(a => a with { DotColor = v }), colorPicker),
+            new SystemMonitorColorOption("Settings_SystemMonitor_Color_LoadLow", () => _appearance.LoadLowColor, v => UpdateAppearance(a => a with { LoadLowColor = v }), colorPicker),
+            new SystemMonitorColorOption("Settings_SystemMonitor_Color_LoadMedium", () => _appearance.LoadMediumColor, v => UpdateAppearance(a => a with { LoadMediumColor = v }), colorPicker),
+            new SystemMonitorColorOption("Settings_SystemMonitor_Color_LoadHigh", () => _appearance.LoadHighColor, v => UpdateAppearance(a => a with { LoadHighColor = v }), colorPicker),
+        ];
 
         _manager.Changed += OnManagerChanged;
         _localization.CultureChanged += OnCultureChanged;
@@ -71,6 +81,9 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
 
     /// <inheritdoc />
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Gets the monitor's other colors (background, upload graph, map, dot, load scale); empty ones follow the theme.</summary>
+    public IReadOnlyList<SystemMonitorColorOption> ExtraColors { get; }
 
     /// <summary>Gets the color editor (accent and text color, shared with the panel settings).</summary>
     public PanelColorEditorViewModel Colors { get; }
@@ -318,6 +331,11 @@ public sealed class SystemMonitorSettingsViewModel : INotifyPropertyChanged
             Raise(nameof(IsWanUsable));
             Raise(nameof(SurfaceOpacity));
             Colors.Refresh();
+            foreach (var option in ExtraColors)
+            {
+                option.Refresh();
+            }
+
             Raise(nameof(OnPageDescription));
             if (hadMonitor != _hasMonitor)
             {

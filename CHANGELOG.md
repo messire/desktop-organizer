@@ -4,6 +4,11 @@ Versions follow SemVer: patch for fixes only, minor for backward-compatible feat
 
 ## [Unreleased]
 
+## [1.2.0-preview.3] — 2026-12-15
+- Each monitor widget (clock, disks, CPU, network, the three top lists, the map card) is its own window that can be moved and resized like a panel; by default they sit where the strip had them.
+- The monitor cards follow the chosen colors like a panel: the light/dark mode picks a light or dark card, the accent tints it, and the load colors, map and graph stay readable on it. Every color can also be set on its own: card background, upload graph, map, location dot and the low/medium/high load scale.
+- Stored as additive schema revision 3 (`systemMonitor.widgets` and the new `appearance` colors, no migration); a preview.2 build opens the file and keeps them.
+
 ## [1.2.0-preview.2] — 2026-12-15
 - Fixed: installing an update while the app was running closed the app and then silently aborted, leaving the old version in place. The installer now waits for the app to exit correctly.
 - System monitor, after feedback on preview.1: the network graph breaks under the rate labels; the map no longer sits under the address/ping text; with "Show WAN IP and location" on, a pulsing dot marks your approximate location on the map (the lookup moved from api.ipify.org to get.geojs.io, still one request every 15 min and off by default).

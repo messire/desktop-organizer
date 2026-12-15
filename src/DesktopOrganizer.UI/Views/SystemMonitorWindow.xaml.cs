@@ -18,7 +18,7 @@ namespace DesktopOrganizer.UI.Views;
 /// moved by dragging anywhere on the strip and resized by the corner grip; both are blocked while the layout is
 /// locked. Geometry is reported to the manager only when a gesture ends.
 /// </summary>
-public partial class SystemMonitorWindow : Window, ISystemMonitorView
+public partial class SystemMonitorWindow : Window
 {
     private const double DragThreshold = 4;
 
@@ -109,10 +109,17 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
         ApplyGesturePolicy();
     }
 
-    /// <inheritdoc />
+    /// <summary>Raised (UI thread) when the user finished moving or resizing the window, and when it had to be moved back onto a monitor.</summary>
     public event Action<SystemMonitorGeometry>? GeometryChanged;
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Gets or sets the widget this window shows (<see cref="SystemMonitorLayout.BuildWidgets"/>), or <see langword="null"/> for
+    /// the whole strip. Set before <see cref="Initialize"/>; the geometry in the state passed in is this widget's.
+    /// </summary>
+    internal string? WidgetKey { get; set; }
+
+    /// <summary>Applies the state for the first time: blocks, WAN line, placement (<see cref="SystemMonitorState.Geometry"/>). Does not show the window.</summary>
+    /// <param name="state">The monitor state, its geometry being this window's.</param>
     public void Initialize(SystemMonitorState state)
     {
         _state = state;
@@ -121,7 +128,8 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
         PanelWindowCoordinates.WriteDesktopBounds(this, _desktopBounds, _desktopScale.Current);
     }
 
-    /// <inheritdoc />
+    /// <summary>Applies changed blocks / WAN setting / appearance; geometry is left as the user placed it.</summary>
+    /// <param name="state">The monitor state.</param>
     public void UpdateConfiguration(SystemMonitorState state)
     {
         // Reflow: a block toggle changes the design width; keep the user's scale (height over design height), apply it
@@ -145,7 +153,7 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>Shows the window and starts its refresh.</summary>
     public void Present()
     {
         Show();
@@ -156,7 +164,7 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>Hides the window and stops its refresh.</summary>
     public void Suspend()
     {
         if (_running)
@@ -169,7 +177,8 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
         Hide();
     }
 
-    /// <inheritdoc />
+    /// <summary>Re-asserts the desktop layer after an Explorer restart.</summary>
+    /// <returns><see langword="false"/> when the native window did not survive and must be rebuilt.</returns>
     public bool ReassertAfterShellRestart()
     {
         var current = new WindowInteropHelper(this).Handle;
@@ -200,7 +209,7 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
     /// clean-up runs first and never depends on the native window, and WPF's close path is only attempted when the
     /// window is still alive; a dead window's managed shell is left to the GC.
     /// </summary>
-    void ISystemMonitorView.Close()
+    internal void CloseView()
     {
         CleanUp();
         if (_externallyDestroyed || !IsNativeWindowAlive())
@@ -271,7 +280,7 @@ public partial class SystemMonitorWindow : Window, ISystemMonitorView
 
     private void ApplyConfiguration(SystemMonitorState state)
     {
-        Surface.Configure(state.Blocks, state.WanIp);
+        Surface.Configure(state.Blocks, state.WanIp, WidgetKey);
         Surface.SetAppearance(state.Appearance);
         Surface.SetLabels(SystemMonitorLabels.FromLocalization(_localization), _localization.CurrentCulture);
     }

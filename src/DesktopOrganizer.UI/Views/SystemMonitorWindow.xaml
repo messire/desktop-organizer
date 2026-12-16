@@ -11,9 +11,7 @@
         AllowsTransparency="True"
         Background="Transparent"
         WindowStartupLocation="Manual"
-        ShowActivated="False"
-        MinWidth="160"
-        MinHeight="48">
+        ShowActivated="False">
     <!--
         The system monitor window (ADR-007 pattern: its own window type, not a ChildWindow). A layered window like the
         fence panels (G0: the layered path costs no more than an opaque one at 1 Hz); everything visible is drawn by
@@ -44,6 +42,19 @@
                               IsHitTestVisible="False"
                               Focusable="False"/>
         <controls:SystemMonitorSurface x:Name="Surface"/>
+        <!-- The card's right and bottom edges resize one axis, the corner grip both. -->
+        <Border x:Name="ResizeRight"
+                Width="6"
+                HorizontalAlignment="Right"
+                Visibility="Collapsed"
+                Cursor="SizeWE"
+                Background="Transparent"/>
+        <Border x:Name="ResizeBottom"
+                Height="6"
+                VerticalAlignment="Bottom"
+                Visibility="Collapsed"
+                Cursor="SizeNS"
+                Background="Transparent"/>
         <Border x:Name="ResizeGrip"
                 Width="16" Height="16"
                 HorizontalAlignment="Right" VerticalAlignment="Bottom"

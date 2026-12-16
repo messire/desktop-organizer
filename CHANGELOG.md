@@ -3,6 +3,8 @@
 Versions follow SemVer: patch for fixes only, minor for backward-compatible features, major for breaking changes such as a `schemaVersion` bump (rule: [CLAUDE.md → Версии](CLAUDE.md)).
 
 ## [Unreleased]
+- A monitor widget's width and height are changed separately: drag its right edge, its bottom edge, or the corner for both. The content takes the new proportions (wider graphs, bars and names, more space between rows) instead of being stretched.
+- Widget size changes in steps equal to the "Minimum distance between monitor widgets" setting, and a widget no longer grows over its neighbours or panels.
 
 ## [1.2.0-preview.4] — 2026-12-15
 - System monitor widgets have the same frame as panels: corner radius, border, accent line and corner marker, and the hover/drag highlight. The frame no longer gets thinner or thicker with the widget's size.

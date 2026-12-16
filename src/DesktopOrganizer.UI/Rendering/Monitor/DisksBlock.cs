@@ -40,7 +40,7 @@ internal sealed class DisksBlock(SystemMonitorSlot slot) : SystemMonitorBlock(sl
         }
 
         var bounds = Slot.Bounds;
-        var rowHeight = Math.Min(30, (bounds.Height - 12) / _count);
+        var rowHeight = Math.Min(30 * Slot.RowStretch, (bounds.Height - 12) / _count);
         for (var i = 0; i < _count; i++)
         {
             DrawRow(dc, context, _disks[i], bounds.X + 8, bounds.Y + 6 + (i * rowHeight), bounds.Width - 16, rowHeight);

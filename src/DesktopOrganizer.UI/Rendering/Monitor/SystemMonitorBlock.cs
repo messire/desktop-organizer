@@ -20,7 +20,7 @@ internal abstract class SystemMonitorBlock
     protected SystemMonitorBlock(SystemMonitorSlot slot) => Slot = slot;
 
     /// <summary>Gets the block's placement.</summary>
-    public SystemMonitorSlot Slot { get; }
+    public SystemMonitorSlot Slot { get; private set; }
 
     /// <summary>Gets the canonical block name.</summary>
     public string Name => Slot.Name;
@@ -48,6 +48,22 @@ internal abstract class SystemMonitorBlock
             return false;
         }
 
+        Redraw(context);
+        return true;
+    }
+
+    /// <summary>Gives the block another place and size; it redraws with the next <see cref="Update"/> or <see cref="Redraw"/>.</summary>
+    /// <param name="slot">The block's new slot.</param>
+    public void MoveTo(SystemMonitorSlot slot)
+    {
+        Slot = slot;
+        _dirty = true;
+    }
+
+    /// <summary>Draws the block's last observed data.</summary>
+    /// <param name="context">Colors, labels and text helpers.</param>
+    public void Redraw(SystemMonitorDrawContext context)
+    {
         using (var dc = Visual.RenderOpen())
         {
             Draw(dc, context);
@@ -55,7 +71,6 @@ internal abstract class SystemMonitorBlock
 
         _dirty = false;
         RedrawCount++;
-        return true;
     }
 
     /// <summary>Takes over the values the block displays and reports whether they differ from the last drawn ones.</summary>

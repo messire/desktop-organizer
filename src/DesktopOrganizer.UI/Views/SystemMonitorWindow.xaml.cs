@@ -35,8 +35,8 @@ public partial class SystemMonitorWindow : Window
     private readonly Action _removeMonitor;
     private readonly DesktopBandKeeper _bandKeeper;
 
-    // The other widgets' cards and the panels, taken once when a drag starts (nothing else moves while the mouse is captured).
-    private readonly List<Rect> _dragObstacles = [];
+    // The other widgets' cards and the panels, taken once when a gesture starts (nothing else moves while the mouse is captured).
+    private readonly List<Rect> _gestureObstacles = [];
 
     private SystemMonitorState _state = new();
     private Rect _desktopBounds;
@@ -52,10 +52,11 @@ public partial class SystemMonitorWindow : Window
     private bool _dragging;
     private bool _dragStarted;
     private bool _resizing;
-    private Point _gestureStart;
     private Point _dragStartScreenCursor;
     private Point _dragStartTopLeftPx;
     private Rect _gestureOrigin;
+    private Rect _gestureCard;
+    private FrameworkElement? _resizeHandle;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SystemMonitorWindow"/> class.
@@ -103,10 +104,13 @@ public partial class SystemMonitorWindow : Window
         Surface.MouseMove += OnSurfaceMouseMove;
         Surface.MouseLeftButtonUp += OnSurfaceMouseUp;
         Surface.LostMouseCapture += OnLostCapture;
-        ResizeGrip.MouseLeftButtonDown += OnGripMouseDown;
-        ResizeGrip.MouseMove += OnGripMouseMove;
-        ResizeGrip.MouseLeftButtonUp += OnGripMouseUp;
-        ResizeGrip.LostMouseCapture += OnLostCapture;
+        foreach (var handle in ResizeHandles())
+        {
+            handle.MouseLeftButtonDown += OnGripMouseDown;
+            handle.MouseMove += OnGripMouseMove;
+            handle.MouseLeftButtonUp += OnGripMouseUp;
+            handle.LostMouseCapture += OnLostCapture;
+        }
 
         _monitors.MonitorsChanged += OnMonitorsChanged;
         _localization.CultureChanged += OnCultureChanged;
@@ -158,10 +162,8 @@ public partial class SystemMonitorWindow : Window
     /// <param name="state">The monitor state.</param>
     public void UpdateConfiguration(SystemMonitorState state)
     {
-        // Reflow: a block toggle changes the design width; keep the user's scale (height over design height), apply it
-        // to the new design and re-clamp into the monitor.
+        // Reflow: a block toggle changes the design size; keep the user's scale per axis and re-clamp into the monitor.
         var oldDesign = Surface.DesignSize;
-        var scale = oldDesign.Height > 0 && _desktopBounds.Height > 0 ? _desktopBounds.Height / oldDesign.Height : 1;
         _state = state with { Geometry = _state.Geometry };
         ApplyConfiguration(state);
         if (_dragging || _resizing)
@@ -170,7 +172,7 @@ public partial class SystemMonitorWindow : Window
         }
 
         var work = SystemMonitorPlacement.WorkAreaFor(_desktopBounds, _monitors);
-        var reflowed = SystemMonitorPlacement.Scaled(_desktopBounds.TopLeft, Surface.DesignSize, scale, work);
+        var reflowed = SystemMonitorPlacement.Reflow(_desktopBounds, oldDesign, Surface.DesignSize, work);
         if (!NearlyEqual(reflowed, _desktopBounds))
         {
             _desktopBounds = reflowed;
@@ -320,14 +322,22 @@ public partial class SystemMonitorWindow : Window
         Frame.SurfaceBrush = palette.Card;
     }
 
-    private double CardInset() => WidgetKey is null ? 0 : SystemMonitorLayout.WidgetMargin * Surface.ScaleFor(Surface.RenderSize);
+    // The card's margin in design units, and in desktop DIP at the current bounds.
+    private double CardMargin() => WidgetKey is null ? 0 : SystemMonitorLayout.WidgetMargin;
+
+    private double CardInset() => CardMargin() * Surface.ScaleFor(_desktopBounds.Size);
+
+    private FrameworkElement[] ResizeHandles() => [ResizeRight, ResizeBottom, ResizeGrip];
 
     private void UpdateFrameMargin()
     {
         // The card starts one scaled widget margin inside the window; the chrome insets its own surface itself.
         var card = SystemMonitorLayout.WidgetMargin * Surface.ScaleFor(Surface.RenderSize);
         Frame.Margin = new Thickness(Math.Max(0, card - PanelMetrics.ChromeOuterInset));
-        ResizeGrip.Margin = new Thickness(0, 0, card, card);
+        foreach (var handle in ResizeHandles())
+        {
+            handle.Margin = new Thickness(0, 0, card, card);
+        }
     }
 
     private void UpdateFrameState()
@@ -451,7 +461,7 @@ public partial class SystemMonitorWindow : Window
             // The policy turned the gesture off mid-flight: keep what the user has so far and stop.
             CommitGesture();
             Surface.ReleaseMouseCapture();
-            ResizeGrip.ReleaseMouseCapture();
+            _resizeHandle?.ReleaseMouseCapture();
         }
 
         UpdateGripVisibility();
@@ -461,7 +471,11 @@ public partial class SystemMonitorWindow : Window
     {
         var show = Gestures().CanResize
             && (IsMouseOver || _resizing || _layoutEditMode.Mode == LayoutInteractionMode.EditLayout);
-        ResizeGrip.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var handle in ResizeHandles())
+        {
+            handle.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         UpdateFrameState();
     }
 
@@ -474,14 +488,18 @@ public partial class SystemMonitorWindow : Window
 
         _dragging = true;
         _dragStarted = false;
+        AnchorGesture(e);
+        Surface.CaptureMouse();
+        e.Handled = true;
+    }
 
+    private void AnchorGesture(MouseEventArgs e)
+    {
         // Physical screen-pixel anchors, as PanelDragMoveBehavior does: a DIP delta read via GetPosition(this)
         // changes scale when the window crosses onto a monitor with another DPI and would make it jump.
         _dragStartScreenCursor = PointToScreen(e.GetPosition(this));
         _dragStartTopLeftPx = PointToScreen(new Point(0, 0));
         _gestureOrigin = _desktopBounds;
-        Surface.CaptureMouse();
-        e.Handled = true;
     }
 
     private void OnSurfaceMouseMove(object sender, MouseEventArgs e)
@@ -501,8 +519,8 @@ public partial class SystemMonitorWindow : Window
             }
 
             _dragStarted = true;
-            _dragObstacles.Clear();
-            CollectObstacles?.Invoke(this, _dragObstacles);
+            _gestureObstacles.Clear();
+            CollectObstacles?.Invoke(this, _gestureObstacles);
             UpdateFrameState();
         }
 
@@ -515,7 +533,7 @@ public partial class SystemMonitorWindow : Window
         var cardTopLeft = SystemMonitorSnap.Resolve(
             card,
             new Point(topLeft.X + inset, topLeft.Y + inset),
-            _dragObstacles,
+            _gestureObstacles,
             _appSettings.GridSize,
             _appSettings.GridSnapDistance,
             _appSettings.MonitorWidgetGap,
@@ -535,15 +553,18 @@ public partial class SystemMonitorWindow : Window
 
     private void OnGripMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton != MouseButton.Left || !Gestures().CanResize)
+        if (e.ChangedButton != MouseButton.Left || !Gestures().CanResize || sender is not FrameworkElement handle)
         {
             return;
         }
 
         _resizing = true;
-        _gestureStart = e.GetPosition(ResizeGrip);
-        _gestureOrigin = _desktopBounds;
-        ResizeGrip.CaptureMouse();
+        _resizeHandle = handle;
+        AnchorGesture(e);
+        _gestureCard = CardBounds;
+        _gestureObstacles.Clear();
+        CollectObstacles?.Invoke(this, _gestureObstacles);
+        handle.CaptureMouse();
         UpdateFrameState();
         e.Handled = true;
     }
@@ -555,12 +576,30 @@ public partial class SystemMonitorWindow : Window
             return;
         }
 
-        // Aspect-locked to the design size: the pointer drives the width, the height follows.
-        var delta = e.GetPosition(ResizeGrip) - _gestureStart;
-        var bounds = PanelWindowCoordinates.ReadDesktopBounds(this, _desktopScale.Current);
-        var work = SystemMonitorPlacement.WorkAreaFor(bounds, _monitors);
-        var resized = SystemMonitorPlacement.ResizeByWidth(bounds, Surface.DesignSize, bounds.Width + delta.X, work);
-        if (!NearlyEqual(resized, bounds))
+        var scale = _desktopScale.Current;
+        var cursor = PointToScreen(e.GetPosition(this));
+        var delta = DragPositionCalculator.ResolveDesktopTopLeft(_dragStartTopLeftPx, _dragStartScreenCursor, cursor, scale)
+            - DragPositionCalculator.ResolveDesktopTopLeft(_dragStartTopLeftPx, _dragStartScreenCursor, _dragStartScreenCursor, scale);
+        ResizeCard(new Vector(
+            ReferenceEquals(_resizeHandle, ResizeBottom) ? 0 : delta.X,
+            ReferenceEquals(_resizeHandle, ResizeRight) ? 0 : delta.Y));
+    }
+
+    private void ResizeCard(Vector delta)
+    {
+        var margin = CardMargin();
+        var design = Surface.DesignSize;
+        var cardDesign = new Size(Math.Max(1, design.Width - (2 * margin)), Math.Max(1, design.Height - (2 * margin)));
+        var card = SystemMonitorResize.Resolve(
+            _gestureCard,
+            delta,
+            _appSettings.MonitorWidgetGap,
+            new Size(cardDesign.Width * SystemMonitorPlacement.MinScale, cardDesign.Height * SystemMonitorPlacement.MinScale),
+            _gestureObstacles,
+            SystemMonitorPlacement.WorkAreaFor(_gestureOrigin, _monitors));
+
+        var resized = card.Size == _gestureCard.Size ? _gestureOrigin : SystemMonitorPlacement.WindowForCard(card, design, margin);
+        if (!NearlyEqual(resized, _desktopBounds))
         {
             _desktopBounds = resized;
             PanelWindowCoordinates.WriteDesktopBounds(this, resized, _desktopScale.Current);
@@ -571,7 +610,7 @@ public partial class SystemMonitorWindow : Window
     {
         if (_resizing)
         {
-            FinishGesture(ResizeGrip);
+            FinishGesture((UIElement)sender);
         }
     }
 

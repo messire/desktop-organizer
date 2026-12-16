@@ -11,20 +11,19 @@ namespace DesktopOrganizer.UI.Interaction;
 /// </summary>
 internal static class SystemMonitorPlacement
 {
-    /// <summary>Smallest window width, in DIP.</summary>
+    /// <summary>Smallest window width, in DIP (a widget designed narrower may go down to <see cref="MinScale"/> of its design).</summary>
     public const double MinWidth = 160;
 
-    /// <summary>Smallest window height, in DIP.</summary>
+    /// <summary>Smallest window height, in DIP (a widget designed lower may go down to <see cref="MinScale"/> of its design).</summary>
     public const double MinHeight = 48;
 
-    /// <summary>Smallest uniform scale of the strip relative to its design size.</summary>
+    /// <summary>Smallest size relative to the design size, per axis.</summary>
     public const double MinScale = 0.5;
 
     /// <summary>How much of the window, in DIP per axis, must stay inside some monitor's work area while dragging.</summary>
     public const double MinVisible = 48;
 
     private const double Margin = 16;
-    private const double SnapTolerance = 0.03;
 
     /// <summary>Resolves the window rectangle.</summary>
     /// <param name="geometry">The persisted geometry (a non-positive size means "never placed").</param>
@@ -51,8 +50,7 @@ internal static class SystemMonitorPlacement
 
         var width = placed ? geometry.Width : Math.Min(designSize.Width, work.Width - (2 * Margin));
         var height = placed ? geometry.Height : width * designSize.Height / Math.Max(1, designSize.Width);
-        width = Math.Clamp(width, MinWidth, Math.Max(MinWidth, work.Width));
-        height = Math.Clamp(height, MinHeight, Math.Max(MinHeight, work.Height));
+        (width, height) = ClampSize(width, height, designSize, work);
 
         var x = placed ? geometry.X : work.Left + Margin;
         var y = placed ? geometry.Y : work.Bottom - height - Margin;
@@ -61,47 +59,39 @@ internal static class SystemMonitorPlacement
         return new Rect(x, y, width, height);
     }
 
-    /// <summary>The largest uniform scale at which a strip of <paramref name="design"/> size fits <paramref name="work"/> (never below <see cref="MinScale"/>).</summary>
-    /// <param name="design">Natural size of the strip.</param>
-    /// <param name="work">The monitor work area.</param>
-    /// <returns>The maximum scale.</returns>
-    public static double MaxScale(Size design, Rect work)
-        => Math.Max(MinScale, Math.Min(work.Width / Math.Max(1, design.Width), work.Height / Math.Max(1, design.Height)));
-
-    /// <summary>The rectangle of <paramref name="design"/> at <paramref name="scale"/> (clamped to the allowed range), top-left kept and pulled into <paramref name="work"/>.</summary>
-    /// <param name="topLeft">Where the window starts.</param>
-    /// <param name="design">Natural size of the strip.</param>
-    /// <param name="scale">The wanted uniform scale.</param>
-    /// <param name="work">The monitor work area.</param>
-    /// <returns>The rectangle, fully inside <paramref name="work"/>.</returns>
-    public static Rect Scaled(Point topLeft, Size design, double scale, Rect work)
+    /// <summary>
+    /// A reflow after the widget's design size changed (a block was switched on or off): each axis keeps its own scale, and the
+    /// result is pulled into the work area. An unchanged design leaves the bounds alone.
+    /// </summary>
+    /// <param name="bounds">The current window bounds.</param>
+    /// <param name="oldDesign">The design size the bounds belong to.</param>
+    /// <param name="newDesign">The new design size.</param>
+    /// <param name="work">The work area of the monitor the window is on.</param>
+    /// <returns>The new bounds.</returns>
+    public static Rect Reflow(Rect bounds, Size oldDesign, Size newDesign, Rect work)
     {
-        var clamped = Math.Clamp(scale, MinScale, MaxScale(design, work));
-        var width = Math.Min(Math.Max(MinWidth, design.Width * clamped), Math.Max(MinWidth, work.Width));
-        var height = Math.Min(Math.Max(MinHeight, design.Height * clamped), Math.Max(MinHeight, work.Height));
-        var x = Math.Clamp(topLeft.X, work.Left, Math.Max(work.Left, work.Right - width));
-        var y = Math.Clamp(topLeft.Y, work.Top, Math.Max(work.Top, work.Bottom - height));
+        if (oldDesign == newDesign || oldDesign.Width <= 0 || oldDesign.Height <= 0)
+        {
+            return bounds;
+        }
+
+        var (width, height) = ClampSize(
+            bounds.Width * newDesign.Width / oldDesign.Width, bounds.Height * newDesign.Height / oldDesign.Height, newDesign, work);
+        var x = Math.Clamp(bounds.X, work.Left, Math.Max(work.Left, work.Right - width));
+        var y = Math.Clamp(bounds.Y, work.Top, Math.Max(work.Top, work.Bottom - height));
         return new Rect(x, y, width, height);
     }
 
-    /// <summary>
-    /// A resize gesture: the aspect ratio of <paramref name="design"/> is locked, the height follows the requested width,
-    /// the scale stays between <see cref="MinScale"/> and the monitor limit, and a scale within 3 % of 1 snaps to the design size.
-    /// </summary>
-    /// <param name="start">Bounds at the start of the step (top-left stays).</param>
-    /// <param name="design">Natural size of the strip.</param>
-    /// <param name="requestedWidth">Width the pointer asks for.</param>
-    /// <param name="work">The work area of the monitor the window is on.</param>
-    /// <returns>The new bounds.</returns>
-    public static Rect ResizeByWidth(Rect start, Size design, double requestedWidth, Rect work)
+    /// <summary>The window around a widget's card: the card plus its margin, which scales with the content (the smaller axis scale).</summary>
+    /// <param name="card">The visible card.</param>
+    /// <param name="design">The widget's design size, margin included.</param>
+    /// <param name="margin">The margin in design units.</param>
+    /// <returns>The window bounds.</returns>
+    public static Rect WindowForCard(Rect card, Size design, double margin)
     {
-        var scale = requestedWidth / Math.Max(1, design.Width);
-        if (Math.Abs(scale - 1) <= SnapTolerance)
-        {
-            scale = 1;
-        }
-
-        return Scaled(start.TopLeft, design, scale, work);
+        var inset = margin * Math.Min(
+            card.Width / Math.Max(1, design.Width - (2 * margin)), card.Height / Math.Max(1, design.Height - (2 * margin)));
+        return new Rect(card.X - inset, card.Y - inset, card.Width + (2 * inset), card.Height + (2 * inset));
     }
 
     /// <summary>The work area of the monitor under the rectangle's centre (the primary one when none contains it).</summary>
@@ -148,5 +138,12 @@ internal static class SystemMonitorPlacement
         var x = Math.Clamp(proposed.X, minX, Math.Max(minX, work.Right - needW));
         var y = Math.Clamp(proposed.Y, minY, Math.Max(minY, work.Bottom - needH));
         return new Rect(x, y, proposed.Width, proposed.Height);
+    }
+
+    private static (double Width, double Height) ClampSize(double width, double height, Size design, Rect work)
+    {
+        var minWidth = Math.Min(MinWidth, design.Width * MinScale);
+        var minHeight = Math.Min(MinHeight, design.Height * MinScale);
+        return (Math.Clamp(width, minWidth, Math.Max(minWidth, work.Width)), Math.Clamp(height, minHeight, Math.Max(minHeight, work.Height)));
     }
 }

@@ -16,7 +16,7 @@ namespace DesktopOrganizer.UI.Controls;
 /// latest metrics into one reused <see cref="SystemMetricsSnapshot"/>; every block then decides for itself whether its
 /// data changed and redraws only if so (<see cref="TotalRedrawCount"/> exposes that for tests). Brushes and pens are
 /// frozen and come from the application's theme resources; the whole strip is laid out in design units and scaled
-/// uniformly to the element's size.
+/// uniformly to the element's size; a widget's design first takes the element's proportions, so nothing is distorted.
 /// </summary>
 public sealed class SystemMonitorSurface : FrameworkElement
 {
@@ -35,6 +35,8 @@ public sealed class SystemMonitorSurface : FrameworkElement
     private bool _showWanIp;
     private string? _widgetKey;
     private SystemMonitorAppearance _appearance = SystemMonitorAppearance.Theme;
+    private SystemMonitorLayoutPlan? _plan;
+    private Size _stretch;
     private Size _designSize = new(16, SystemMonitorLayout.DesignHeight);
     private double _pixelsPerDip = 1.0;
     private DispatcherTimer? _timer;
@@ -293,6 +295,8 @@ public sealed class SystemMonitorSurface : FrameworkElement
             ? SystemMonitorLayout.Build(_blockNames, _showWanIp)
             : SystemMonitorLayout.BuildWidgets(_blockNames, _showWanIp).FirstOrDefault(w => w.Key == _widgetKey)?.Plan
               ?? SystemMonitorLayout.Build([], _showWanIp);
+        _plan = plan;
+        _stretch = default;
         _designSize = plan.DesignSize;
         foreach (var slot in plan.Slots)
         {
@@ -334,6 +338,41 @@ public sealed class SystemMonitorSurface : FrameworkElement
         foreach (var block in _blocks)
         {
             block.Visual.Transform = transform;
+        }
+
+        // A widget window may have any proportions: its design takes the room the uniform scale leaves on one axis.
+        if (_widgetKey is not null && _plan is not null)
+        {
+            ApplyStretch(_plan, new Size(Spare(size.Width / scale, _designSize.Width), Spare(size.Height / scale, _designSize.Height)));
+        }
+
+        static double Spare(double available, double design) => available - design < 0.01 ? 0 : available - design;
+    }
+
+    private void ApplyStretch(SystemMonitorLayoutPlan plan, Size extra)
+    {
+        if (extra == _stretch)
+        {
+            return;
+        }
+
+        _stretch = extra;
+        var slots = SystemMonitorLayout.Stretch(plan, extra).Slots;
+        var drawn = false;
+        for (var i = 0; i < _blocks.Count; i++)
+        {
+            _blocks[i].MoveTo(slots[i]);
+            drawn |= _blocks[i].RedrawCount > 0;
+        }
+
+        // Follow the resize at once instead of with the next tick; blocks that never had data wait for their first one.
+        if (drawn)
+        {
+            var context = EnsureContext();
+            foreach (var block in _blocks)
+            {
+                block.Redraw(context);
+            }
         }
     }
 }

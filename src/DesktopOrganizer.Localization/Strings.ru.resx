@@ -802,7 +802,7 @@
     <value>Требует включённого параметра «Привязка позиции панели к сетке».</value>
   </data>
   <data name="Settings_Layout_MonitorWidgetGap_Description" xml:space="preserve">
-    <value>Зазор между виджетами и до панелей при перетаскивании. С Alt виджет двигается свободно.</value>
+    <value>Зазор между виджетами и до панелей, он же шаг размера. С Alt виджет двигается свободно.</value>
   </data>
   <data name="Settings_Layout_MonitorWidgetGap_Header" xml:space="preserve">
     <value>Минимальное расстояние между виджетами монитора</value>

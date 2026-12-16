@@ -9,7 +9,8 @@
 /// <param name="TextOrigin">Top-left of the block's text lines (used by the address/ping blocks).</param>
 /// <param name="TextRight">Right edge the block's text lines may reach (the card's right edge minus its padding).</param>
 /// <param name="Content">The part of the card the block's graphic may use (the map: left of the address/ping column); empty means the whole card.</param>
-internal sealed record SystemMonitorSlot(string Name, Rect Bounds, bool DrawsChrome, Point TextOrigin, double TextRight = 0, Rect Content = default);
+/// <param name="RowStretch">How much taller than designed the card is; blocks with capped row heights spread their rows by it.</param>
+internal sealed record SystemMonitorSlot(string Name, Rect Bounds, bool DrawsChrome, Point TextOrigin, double TextRight = 0, Rect Content = default, double RowStretch = 1);
 
 /// <summary>One widget of the monitor (ADR-051 amendment 2026-12-15): a block, or the map/address/ping card, shown in its own window.</summary>
 /// <param name="Key">The widget key, also its key in the persisted <c>systemMonitor.widgets</c> map (see <see cref="SystemMonitorLayout.WidgetKeyOf"/>).</param>
@@ -97,6 +98,27 @@ internal static class SystemMonitorLayout
         return result;
     }
 
+    /// <summary>
+    /// Fits a widget's arrangement to a window with other proportions: the design grows by <paramref name="extra"/>, the cards
+    /// with it, text keeps its size. The address/ping column stays at the right of the map, the map gets the added room.
+    /// </summary>
+    /// <param name="plan">A widget's own arrangement (see <see cref="BuildWidgets"/>).</param>
+    /// <param name="extra">The added design units per axis.</param>
+    /// <returns>The stretched arrangement.</returns>
+    public static SystemMonitorLayoutPlan Stretch(SystemMonitorLayoutPlan plan, Size extra)
+    {
+        var textShift = plan.Slots.Any(s => s.Name == SystemMonitorBlockNames.Map) ? extra.Width : 0;
+        var slots = plan.Slots.Select(s => s with
+        {
+            Bounds = Grow(s.Bounds, extra),
+            TextOrigin = new Point(s.TextOrigin.X + textShift, s.TextOrigin.Y),
+            TextRight = s.TextRight + extra.Width,
+            Content = s.Content == default ? default : Grow(s.Content, extra),
+            RowStretch = s.Bounds.Height > 0 ? (s.Bounds.Height + extra.Height) / s.Bounds.Height : 1,
+        }).ToList();
+        return new SystemMonitorLayoutPlan(slots, new Size(plan.DesignSize.Width + extra.Width, plan.DesignSize.Height + extra.Height));
+    }
+
     /// <summary>Builds the arrangement for the enabled blocks.</summary>
     /// <param name="blocks">Canonical, de-duplicated block names in display order (see <see cref="SystemMonitorBlockNames.Normalize"/>).</param>
     /// <param name="showWanIp">Whether the address block shows a WAN line.</param>
@@ -135,6 +157,8 @@ internal static class SystemMonitorLayout
     }
 
     private static Rect Offset(Rect rect, double dx, double dy) => new(rect.X + dx, rect.Y + dy, rect.Width, rect.Height);
+
+    private static Rect Grow(Rect rect, Size extra) => new(rect.X, rect.Y, rect.Width + extra.Width, rect.Height + extra.Height);
 
     private static double AddCluster(List<SystemMonitorSlot> slots, IReadOnlyList<string> blocks, double x, double innerHeight)
     {

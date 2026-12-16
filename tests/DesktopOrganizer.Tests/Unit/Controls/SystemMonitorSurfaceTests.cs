@@ -1,4 +1,5 @@
-﻿using System.Windows.Media;
+﻿using System.Windows;
+using System.Windows.Media;
 using DesktopOrganizer.Services.Abstractions;
 using DesktopOrganizer.Tests.Helpers;
 using DesktopOrganizer.UI.Controls;
@@ -319,6 +320,39 @@ public class SystemMonitorSurfaceTests
         var system = SystemMonitorPalette.Create(_ => null, highContrast: true);
 
         Assert.Equal(((SolidColorBrush)system.Card).Color, ((SolidColorBrush)custom.Card).Color);
+    }
+
+    /// <summary>A widget window with other proportions redraws the drawn block at once into the whole room; the same size again draws nothing.</summary>
+    [Fact]
+    public void WidgetResize_FillsTheWindowWithoutDistortion()
+    {
+        StaTestRunner.Run(() =>
+        {
+            var surface = new SystemMonitorSurface { ResourceLookup = _ => null };
+            surface.Configure(SystemMonitorBlockNames.All, showWanIp: true, SystemMonitorBlockNames.Disks);
+            var design = surface.DesignSize;
+            Arrange(surface, design.Width, design.Height);
+            surface.Refresh(Snapshot(), T0, true);
+            var narrow = VisualTreeHelper.GetDrawing((DrawingVisual)VisualTreeHelper.GetChild(surface, 0)).Bounds;
+            var before = surface.TotalRedrawCount;
+
+            Arrange(surface, design.Width * 2, design.Height);
+            var visual = (DrawingVisual)VisualTreeHelper.GetChild(surface, 0);
+
+            Assert.Equal(before + 1, surface.TotalRedrawCount);
+            Assert.Equal(Matrix.Identity, visual.Transform.Value);
+            Assert.Equal(narrow.Width + design.Width, VisualTreeHelper.GetDrawing(visual).Bounds.Width, 1);
+
+            Arrange(surface, design.Width * 2, design.Height);
+            Assert.Equal(before + 1, surface.TotalRedrawCount);
+        });
+    }
+
+    private static void Arrange(SystemMonitorSurface surface, double width, double height)
+    {
+        surface.Measure(new Size(width, height));
+        surface.Arrange(new Rect(0, 0, width, height));
+        surface.UpdateLayout();
     }
 
     private static SystemMonitorSurface CreateSurface(IEnumerable<string>? blocks = null)

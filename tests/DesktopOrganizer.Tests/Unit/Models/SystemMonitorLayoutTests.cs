@@ -240,49 +240,54 @@ public class SystemMonitorLayoutTests
         Assert.Equal(new[] { "clock", "future", "net", "map" }, SystemMonitorSettingsViewModel.WithBlock(current, "clock", true));
     }
 
-    /// <summary>A reflow after a block toggle keeps the user's scale and pulls the new size into the work area.</summary>
+    /// <summary>A reflow after a block toggle keeps the scale of each axis and pulls the new size into the work area.</summary>
     [Fact]
-    public void Scaled_KeepsScaleAndClampsIntoWorkArea()
+    public void Reflow_KeepsScalePerAxisAndClampsIntoWorkArea()
     {
         var work = new Rect(0, 0, 1000, 800);
 
-        var rect = SystemMonitorPlacement.Scaled(new Point(900, 700), new Size(800, 300), 0.75, work);
+        var rect = SystemMonitorPlacement.Reflow(new Rect(700, 500, 300, 300), new Size(200, 300), new Size(400, 300), work);
 
-        Assert.Equal(new Size(600, 225), rect.Size);
-        Assert.Equal(new Point(400, 575), rect.TopLeft);
+        Assert.Equal(new Rect(400, 500, 600, 300), rect);
     }
 
-    /// <summary>The scale never leaves the half-size .. fits-the-monitor range.</summary>
+    /// <summary>A configuration change that keeps the design (a color, say) leaves the size the user chose alone.</summary>
     [Fact]
-    public void Scaled_ClampsScaleToRange()
+    public void Reflow_SameDesign_KeepsBounds()
     {
-        var work = new Rect(0, 0, 1000, 800);
+        var bounds = new Rect(10, 20, 700, 90);
 
-        Assert.Equal(new Size(400, 150), SystemMonitorPlacement.Scaled(default, new Size(800, 300), 0.1, work).Size);
-        Assert.Equal(new Size(1000, 375), SystemMonitorPlacement.Scaled(default, new Size(800, 300), 9, work).Size);
+        Assert.Equal(bounds, SystemMonitorPlacement.Reflow(bounds, new Size(200, 300), new Size(200, 300), new Rect(0, 0, 500, 400)));
     }
 
-    /// <summary>Width and height follow the pointer independently, in whole steps from the gesture's start size.</summary>
+    /// <summary>The window around a resized card keeps the card in place, with the margin at the content's scale.</summary>
     [Fact]
-    public void Resize_ChangesWidthAndHeightIndependentlyInSteps()
+    public void WindowForCard_AddsMarginAtTheSmallerScale()
     {
-        var work = new Rect(0, 0, 3000, 2000);
-        var start = new Rect(10, 20, 800, 300);
+        var window = SystemMonitorPlacement.WindowForCard(new Rect(100, 100, 400, 100), new Size(108, 58), 4);
 
-        Assert.Equal(new Rect(10, 20, 824, 300), SystemMonitorPlacement.Resize(start, new Size(800, 300), new Size(827, 302), 8, work));
-        Assert.Equal(new Rect(10, 20, 800, 340), SystemMonitorPlacement.Resize(start, new Size(800, 300), new Size(803, 337), 8, work));
-        Assert.Equal(new Rect(10, 20, 827, 337), SystemMonitorPlacement.Resize(start, new Size(800, 300), new Size(827, 337), 0, work));
+        Assert.Equal(new Rect(92, 92, 416, 116), window);
+        Assert.Equal(2, Math.Min(window.Width / 108, window.Height / 58), 6);
     }
 
-    /// <summary>A resize stops at half the design size and at the work area's edge.</summary>
+    /// <summary>A stretched map widget gives the room to the map; the address column keeps its width at the right.</summary>
     [Fact]
-    public void Resize_StopsAtHalfDesignAndAtWorkArea()
+    public void Stretch_MapWidget_TextColumnStaysRightOfTheMap()
     {
-        var work = new Rect(0, 0, 1000, 800);
-        var start = new Rect(100, 100, 800, 300);
+        var plan = SystemMonitorLayout.BuildWidgets(["map", "ip", "ping"], showWanIp: true).Single().Plan;
 
-        Assert.Equal(new Size(400, 150), SystemMonitorPlacement.Resize(start, new Size(800, 300), new Size(10, 10), 8, work).Size);
-        Assert.Equal(new Size(900, 700), SystemMonitorPlacement.Resize(start, new Size(800, 300), new Size(5000, 5000), 0, work).Size);
+        var stretched = SystemMonitorLayout.Stretch(plan, new Size(100, 50));
+
+        Assert.Equal(new Size(plan.DesignSize.Width + 100, plan.DesignSize.Height + 50), stretched.DesignSize);
+        for (var i = 0; i < plan.Slots.Count; i++)
+        {
+            Assert.Equal(plan.Slots[i].Bounds.Width + 100, stretched.Slots[i].Bounds.Width);
+            Assert.Equal(plan.Slots[i].Bounds.Height + 50, stretched.Slots[i].Bounds.Height);
+        }
+
+        Assert.Equal(plan.Slots[0].Content.Right + 100, stretched.Slots[0].Content.Right);
+        Assert.Equal(plan.Slots[1].TextOrigin.X + 100, stretched.Slots[1].TextOrigin.X);
+        Assert.Equal(plan.Slots[1].TextRight + 100, stretched.Slots[1].TextRight);
     }
 
     /// <summary>A drag that stays reachable is untouched; one that leaves less than 48 DIP on a monitor is pulled back.</summary>

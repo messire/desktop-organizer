@@ -262,27 +262,27 @@ public class SystemMonitorLayoutTests
         Assert.Equal(new Size(1000, 375), SystemMonitorPlacement.Scaled(default, new Size(800, 300), 9, work).Size);
     }
 
-    /// <summary>A resize keeps the aspect ratio of the design size and takes the width from the pointer.</summary>
+    /// <summary>Width and height follow the pointer independently, in whole steps from the gesture's start size.</summary>
     [Fact]
-    public void ResizeByWidth_LocksAspectToDesignSize()
+    public void Resize_ChangesWidthAndHeightIndependentlyInSteps()
     {
         var work = new Rect(0, 0, 3000, 2000);
         var start = new Rect(10, 20, 800, 300);
 
-        var rect = SystemMonitorPlacement.ResizeByWidth(start, new Size(800, 300), 1200, work);
-
-        Assert.Equal(new Rect(10, 20, 1200, 450), rect);
+        Assert.Equal(new Rect(10, 20, 824, 300), SystemMonitorPlacement.Resize(start, new Size(800, 300), new Size(827, 302), 8, work));
+        Assert.Equal(new Rect(10, 20, 800, 340), SystemMonitorPlacement.Resize(start, new Size(800, 300), new Size(803, 337), 8, work));
+        Assert.Equal(new Rect(10, 20, 827, 337), SystemMonitorPlacement.Resize(start, new Size(800, 300), new Size(827, 337), 0, work));
     }
 
-    /// <summary>Near the design size the resize snaps to exactly 1x; below half it stops at half.</summary>
+    /// <summary>A resize stops at half the design size and at the work area's edge.</summary>
     [Fact]
-    public void ResizeByWidth_SnapsToDesignSizeAndStopsAtHalf()
+    public void Resize_StopsAtHalfDesignAndAtWorkArea()
     {
-        var work = new Rect(0, 0, 3000, 2000);
-        var start = new Rect(0, 0, 800, 300);
+        var work = new Rect(0, 0, 1000, 800);
+        var start = new Rect(100, 100, 800, 300);
 
-        Assert.Equal(new Size(800, 300), SystemMonitorPlacement.ResizeByWidth(start, new Size(800, 300), 815, work).Size);
-        Assert.Equal(new Size(400, 150), SystemMonitorPlacement.ResizeByWidth(start, new Size(800, 300), 50, work).Size);
+        Assert.Equal(new Size(400, 150), SystemMonitorPlacement.Resize(start, new Size(800, 300), new Size(10, 10), 8, work).Size);
+        Assert.Equal(new Size(900, 700), SystemMonitorPlacement.Resize(start, new Size(800, 300), new Size(5000, 5000), 0, work).Size);
     }
 
     /// <summary>A drag that stays reachable is untouched; one that leaves less than 48 DIP on a monitor is pulled back.</summary>

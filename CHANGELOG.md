@@ -4,6 +4,9 @@ Versions follow SemVer: patch for fixes only, minor for backward-compatible feat
 
 ## [Unreleased]
 
+## [1.2.0-preview.5] — 2026-12-16
+- Resizing a monitor widget changes its width and height independently, in steps of the minimum widget distance (smoothly when it is 0). The content keeps its proportions and is centred in the card.
+
 ## [1.2.0-preview.4] — 2026-12-15
 - System monitor widgets have the same frame as panels: corner radius, border, accent line and corner marker, and the hover/drag highlight. The frame no longer gets thinner or thicker with the widget's size.
 - Dragging a monitor widget snaps it like a panel: to the panel grid (grid step and magnet distance from Layout & snapping), to the edges of the other widgets and panels, and it never overlaps them. Hold Alt to move it freely. New setting in Layout & snapping: minimum distance between monitor widgets (default 8 px; widgets only, panels are not affected).

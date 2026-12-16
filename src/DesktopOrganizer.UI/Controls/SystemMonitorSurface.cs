@@ -329,7 +329,10 @@ public sealed class SystemMonitorSurface : FrameworkElement
             return;
         }
 
-        var transform = new MatrixTransform(scale, 0, 0, scale, 0, 0);
+        // Width and height are set independently: the content keeps its proportions and is centred in the leftover space.
+        var offsetX = Math.Max(0, (size.Width - (_designSize.Width * scale)) / 2);
+        var offsetY = Math.Max(0, (size.Height - (_designSize.Height * scale)) / 2);
+        var transform = new MatrixTransform(scale, 0, 0, scale, offsetX, offsetY);
         transform.Freeze();
         foreach (var block in _blocks)
         {

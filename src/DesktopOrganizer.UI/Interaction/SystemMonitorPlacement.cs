@@ -24,7 +24,6 @@ internal static class SystemMonitorPlacement
     public const double MinVisible = 48;
 
     private const double Margin = 16;
-    private const double SnapTolerance = 0.03;
 
     /// <summary>Resolves the window rectangle.</summary>
     /// <param name="geometry">The persisted geometry (a non-positive size means "never placed").</param>
@@ -85,23 +84,26 @@ internal static class SystemMonitorPlacement
     }
 
     /// <summary>
-    /// A resize gesture: the aspect ratio of <paramref name="design"/> is locked, the height follows the requested width,
-    /// the scale stays between <see cref="MinScale"/> and the monitor limit, and a scale within 3 % of 1 snaps to the design size.
+    /// A resize gesture with width and height independent of each other (the content keeps its proportions and is centred
+    /// in the card): each side changes from <paramref name="start"/> in whole <paramref name="step"/>s (0 = smoothly),
+    /// stays at least <see cref="MinScale"/> of the design (and <see cref="MinWidth"/>/<see cref="MinHeight"/>) and ends
+    /// inside <paramref name="work"/>. The top-left stays.
     /// </summary>
-    /// <param name="start">Bounds at the start of the step (top-left stays).</param>
-    /// <param name="design">Natural size of the strip.</param>
-    /// <param name="requestedWidth">Width the pointer asks for.</param>
+    /// <param name="start">Bounds when the gesture started.</param>
+    /// <param name="design">Natural size of the widget.</param>
+    /// <param name="requested">The size the pointer asks for.</param>
+    /// <param name="step">The resize step in DIP (the minimum distance between widgets); 0 or less resizes smoothly.</param>
     /// <param name="work">The work area of the monitor the window is on.</param>
     /// <returns>The new bounds.</returns>
-    public static Rect ResizeByWidth(Rect start, Size design, double requestedWidth, Rect work)
+    public static Rect Resize(Rect start, Size design, Size requested, double step, Rect work)
     {
-        var scale = requestedWidth / Math.Max(1, design.Width);
-        if (Math.Abs(scale - 1) <= SnapTolerance)
-        {
-            scale = 1;
-        }
-
-        return Scaled(start.TopLeft, design, scale, work);
+        var width = Stepped(start.Width, requested.Width, step);
+        var height = Stepped(start.Height, requested.Height, step);
+        var minWidth = Math.Max(MinWidth, design.Width * MinScale);
+        var minHeight = Math.Max(MinHeight, design.Height * MinScale);
+        width = Math.Max(Math.Min(width, work.Right - start.X), minWidth);
+        height = Math.Max(Math.Min(height, work.Bottom - start.Y), minHeight);
+        return new Rect(start.X, start.Y, width, height);
     }
 
     /// <summary>The work area of the monitor under the rectangle's centre (the primary one when none contains it).</summary>
@@ -149,4 +151,7 @@ internal static class SystemMonitorPlacement
         var y = Math.Clamp(proposed.Y, minY, Math.Max(minY, work.Bottom - needH));
         return new Rect(x, y, proposed.Width, proposed.Height);
     }
+
+    private static double Stepped(double from, double to, double step)
+        => step > 0 && double.IsFinite(step) ? from + (Math.Round((to - from) / step) * step) : to;
 }

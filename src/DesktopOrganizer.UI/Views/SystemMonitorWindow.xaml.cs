@@ -158,8 +158,9 @@ public partial class SystemMonitorWindow : Window
     /// <param name="state">The monitor state.</param>
     public void UpdateConfiguration(SystemMonitorState state)
     {
-        // Reflow: a block toggle changes the design width; keep the user's scale (height over design height), apply it
-        // to the new design and re-clamp into the monitor.
+        // Reflow: a block toggle changes the design size. The strip keeps the user's scale (height over design height);
+        // a widget, whose width and height are the user's own, keeps them unless its design changed, then grows or shrinks
+        // each side in proportion. Either way the result is re-clamped into the monitor.
         var oldDesign = Surface.DesignSize;
         var scale = oldDesign.Height > 0 && _desktopBounds.Height > 0 ? _desktopBounds.Height / oldDesign.Height : 1;
         _state = state with { Geometry = _state.Geometry };
@@ -170,7 +171,20 @@ public partial class SystemMonitorWindow : Window
         }
 
         var work = SystemMonitorPlacement.WorkAreaFor(_desktopBounds, _monitors);
-        var reflowed = SystemMonitorPlacement.Scaled(_desktopBounds.TopLeft, Surface.DesignSize, scale, work);
+        var design = Surface.DesignSize;
+        if (WidgetKey is not null && design == oldDesign)
+        {
+            return;
+        }
+
+        var reflowed = WidgetKey is null || oldDesign.Width <= 0 || oldDesign.Height <= 0
+            ? SystemMonitorPlacement.Scaled(_desktopBounds.TopLeft, design, scale, work)
+            : SystemMonitorPlacement.Resize(
+                _desktopBounds,
+                design,
+                new Size(_desktopBounds.Width * design.Width / oldDesign.Width, _desktopBounds.Height * design.Height / oldDesign.Height),
+                0,
+                work);
         if (!NearlyEqual(reflowed, _desktopBounds))
         {
             _desktopBounds = reflowed;
@@ -541,7 +555,7 @@ public partial class SystemMonitorWindow : Window
         }
 
         _resizing = true;
-        _gestureStart = e.GetPosition(ResizeGrip);
+        _gestureStart = e.GetPosition(this);
         _gestureOrigin = _desktopBounds;
         ResizeGrip.CaptureMouse();
         UpdateFrameState();
@@ -555,11 +569,13 @@ public partial class SystemMonitorWindow : Window
             return;
         }
 
-        // Aspect-locked to the design size: the pointer drives the width, the height follows.
-        var delta = e.GetPosition(ResizeGrip) - _gestureStart;
+        // Width and height follow the pointer independently, in steps of the minimum widget distance. The top-left stays
+        // put during a resize, so a position in window coordinates is a stable measure of the pointer's travel.
+        var delta = e.GetPosition(this) - _gestureStart;
         var bounds = PanelWindowCoordinates.ReadDesktopBounds(this, _desktopScale.Current);
         var work = SystemMonitorPlacement.WorkAreaFor(bounds, _monitors);
-        var resized = SystemMonitorPlacement.ResizeByWidth(bounds, Surface.DesignSize, bounds.Width + delta.X, work);
+        var requested = new Size(Math.Max(0, _gestureOrigin.Width + delta.X), Math.Max(0, _gestureOrigin.Height + delta.Y));
+        var resized = SystemMonitorPlacement.Resize(_gestureOrigin, Surface.DesignSize, requested, _appSettings.MonitorWidgetGap, work);
         if (!NearlyEqual(resized, bounds))
         {
             _desktopBounds = resized;

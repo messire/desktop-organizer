@@ -2,9 +2,9 @@ namespace DesktopOrganizer.UI.Interaction;
 
 /// <summary>
 /// The size of a system monitor widget's card while it is resized (ADR-051 amendment 2026-12-16): width and height change
-/// independently, each in whole steps of the minimum widget distance, so equal steps line up across neighbouring widgets.
-/// The top-left stays; growth stops at the last whole step that keeps the minimum distance to the neighbours and stays in
-/// the work area. Pure: all values are desktop DIP card rectangles.
+/// independently, each in whole steps of the minimum widget distance. Neighbours rarely sit on those steps, so two more sizes
+/// are stops between them: the one that docks the card at exactly the minimum distance (or at the work area's edge), where
+/// growth ends, and the one that lines its edge up with the edge of a widget beside it. The top-left stays. Pure: all values are desktop DIP card rectangles.
 /// </summary>
 internal static class SystemMonitorResize
 {
@@ -33,7 +33,14 @@ internal static class SystemMonitorResize
             }
         }
 
-        var width = ResizeAxis(origin.Width, delta.X, step, min.Width, right - origin.X);
+        var reach = gap + SystemMonitorSnap.EdgeMagnet;
+        var width = ResizeAxis(
+            origin.Width,
+            delta.X,
+            step,
+            min.Width,
+            right - origin.X,
+            obstacles.Where(o => o.Y <= origin.Bottom + reach && o.Bottom >= origin.Y - reach).Select(o => o.Right - origin.X));
 
         // Against the new width, so a corner drag cannot grow down into a widget it has just widened over.
         var bottom = work.Bottom;
@@ -45,20 +52,41 @@ internal static class SystemMonitorResize
             }
         }
 
-        var height = ResizeAxis(origin.Height, delta.Y, step, min.Height, bottom - origin.Y);
+        var height = ResizeAxis(
+            origin.Height,
+            delta.Y,
+            step,
+            min.Height,
+            bottom - origin.Y,
+            obstacles.Where(o => o.X <= origin.X + width + reach && o.Right >= origin.X - reach).Select(o => o.Bottom - origin.Y));
         return new Rect(origin.X, origin.Y, width, height);
     }
 
-    private static double ResizeAxis(double length, double delta, double step, double min, double max)
+    // The size nearest to the pointer among the whole steps, the limit and the neighbours' edges (`stops`).
+    private static double ResizeAxis(double length, double delta, double step, double min, double max, IEnumerable<double> stops)
     {
         if (Math.Abs(delta) < step / 2)
         {
             return length;
         }
 
-        var target = Math.Round((length + delta) / step, MidpointRounding.AwayFromZero) * step;
-        return delta > 0
-            ? Math.Max(length, Math.Min(target, Math.Floor((max + 0.01) / step) * step))
-            : Math.Min(length, Math.Max(target, Math.Ceiling((min - 0.01) / step) * step));
+        var low = Math.Min(length, Math.Ceiling((min - 0.01) / step) * step);
+        var high = Math.Max(length, max);
+        var wanted = Math.Clamp(length + delta, low, high);
+        var best = Math.Round(wanted / step, MidpointRounding.AwayFromZero) * step;
+        if (best > high)
+        {
+            best = high;
+        }
+
+        foreach (var stop in stops.Append(high))
+        {
+            if (stop >= low && stop <= high && Math.Abs(stop - wanted) < Math.Abs(best - wanted))
+            {
+                best = stop;
+            }
+        }
+
+        return delta > 0 ? Math.Max(length, best) : Math.Clamp(best, low, length);
     }
 }

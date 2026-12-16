@@ -1,0 +1,146 @@
+﻿<UserControl x:Class="DesktopOrganizer.UI.Views.Settings.SystemMonitorSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:loc="clr-namespace:DesktopOrganizer.UI.Localization"
+             xmlns:controls="clr-namespace:DesktopOrganizer.UI.Controls"
+             mc:Ignorable="d"
+             d:DesignWidth="460">
+    <!-- The DataContext is the settings window's MainWindowViewModel; everything here lives on its SystemMonitor
+         sub-ViewModel (SystemMonitorSettingsViewModel) and applies to the monitor of the ACTIVE page. -->
+    <StackPanel>
+        <TextBlock Text="{loc:Loc Settings_Nav_SystemMonitor}" Style="{StaticResource Settings.PageHeader}"/>
+
+        <!-- Add / remove on the active page -->
+        <controls:SettingsCard Header="{loc:Loc Settings_SystemMonitor_OnPage_Header}"
+                                Description="{Binding SystemMonitor.OnPageDescription}">
+            <controls:SettingsCard.ActionContent>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="{loc:Loc Settings_SystemMonitor_Add_Button}"
+                            Command="{Binding SystemMonitor.AddCommand}"/>
+                    <Button Content="{loc:Loc Settings_SystemMonitor_Remove_Button}"
+                            Margin="8,0,0,0"
+                            Command="{Binding SystemMonitor.RemoveCommand}"/>
+                </StackPanel>
+            </controls:SettingsCard.ActionContent>
+        </controls:SettingsCard>
+
+        <!-- Blocks -->
+        <controls:SettingsCard IsEnabled="{Binding SystemMonitor.HasMonitor}"
+                                Header="{loc:Loc Settings_SystemMonitor_Blocks_Header}">
+            <StackPanel>
+                <TextBlock Text="{loc:Loc Settings_SystemMonitor_NoMonitor_Message}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Settings.CardDescription}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SystemMonitor.HasMonitor}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <ItemsControl ItemsSource="{Binding SystemMonitor.Blocks}" Margin="0,6,0,0"
+                              AutomationProperties.Name="{loc:Loc Settings_SystemMonitor_Blocks_Header}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox Content="{Binding Label}"
+                                      IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                      IsEnabled="{Binding CanToggle}"
+                                      Margin="0,2"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </controls:SettingsCard>
+
+        <!-- Ping host -->
+        <controls:SettingsCard IsEnabled="{Binding SystemMonitor.HasMonitor}"
+                                Header="{loc:Loc Settings_SystemMonitor_PingHost_Header}"
+                                Description="{loc:Loc Settings_SystemMonitor_PingHost_Description}">
+            <controls:SettingsCard.ActionContent>
+                <TextBox Width="160" VerticalAlignment="Center" MaxLength="253"
+                         IsEnabled="{Binding SystemMonitor.IsPingEnabled}"
+                         PreviewKeyDown="PingHost_PreviewKeyDown"
+                         AutomationProperties.Name="{loc:Loc Settings_SystemMonitor_PingHost_Header}"
+                         Text="{Binding SystemMonitor.PingHost, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+            </controls:SettingsCard.ActionContent>
+        </controls:SettingsCard>
+
+        <!-- WAN IP (off by default: it asks a third-party service) -->
+        <controls:SettingsCard IsEnabled="{Binding SystemMonitor.HasMonitor}"
+                                Header="{loc:Loc Settings_SystemMonitor_WanIp_Header}"
+                                Description="{loc:Loc Settings_SystemMonitor_WanIp_Description}">
+            <controls:SettingsCard.ActionContent>
+                <CheckBox VerticalAlignment="Center"
+                          IsEnabled="{Binding SystemMonitor.IsWanUsable}"
+                          Style="{StaticResource Theme.ToggleSwitch}"
+                          AutomationProperties.Name="{loc:Loc Settings_SystemMonitor_WanIp_Header}"
+                          IsChecked="{Binding SystemMonitor.WanIp, Mode=TwoWay}"/>
+            </controls:SettingsCard.ActionContent>
+            <TextBlock Text="{loc:Loc Settings_SystemMonitor_WanIp_Privacy}"
+                       Style="{StaticResource Settings.CardDescription}"/>
+        </controls:SettingsCard>
+
+        <!-- Appearance: the same color editor as a panel's (accent preset/custom, mode, text color, reset), plus the
+             card opacity. Saved per page in systemMonitor.appearance (schema revision 2). -->
+        <TextBlock Text="{loc:Loc Settings_SystemMonitor_Appearance_Header}" Style="{StaticResource Settings.GroupHeader}"/>
+        <StackPanel IsEnabled="{Binding SystemMonitor.HasMonitor}">
+            <controls:PanelColorEditor DataContext="{Binding SystemMonitor.Colors}"/>
+            <!-- The monitor's other colors (revision 3): empty follows the theme / the preset above. -->
+            <controls:SettingsCard Header="{loc:Loc Settings_SystemMonitor_Colors_Header}"
+                                    Description="{loc:Loc Settings_SystemMonitor_Colors_Description}">
+                <ItemsControl ItemsSource="{Binding SystemMonitor.ExtraColors}" Margin="0,6,0,0"
+                              AutomationProperties.Name="{loc:Loc Settings_SystemMonitor_Colors_Header}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="110"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="ColorLabel" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap"
+                                           Text="{loc:LocBinding LabelKey, Converter={StaticResource LocKey}}"/>
+                                <TextBox Grid.Column="1" Margin="8,0" VerticalAlignment="Center"
+                                         AutomationProperties.LabeledBy="{Binding ElementName=ColorLabel}"
+                                         ToolTip="{loc:Loc Common_HexColor_Hint}"
+                                         Text="{Binding Hex, UpdateSourceTrigger=LostFocus}"/>
+                                <Border Grid.Column="2" Width="24" Height="24" Margin="0,0,8,0" CornerRadius="3"
+                                        BorderBrush="{DynamicResource Theme.Stroke.Control}" BorderThickness="1"
+                                        Background="{Binding Hex, Converter={StaticResource HexBrush}}"/>
+                                <Button Grid.Column="3" Content="{loc:Loc Common_CustomColor_Button}" Padding="8,4"
+                                        Command="{Binding PickCommand}"/>
+                                <Button Grid.Column="4" Margin="6,0,0,0" Padding="8,4"
+                                        Content="{loc:Loc Settings_SystemMonitor_Color_Theme_Button}"
+                                        Command="{Binding ResetCommand}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </controls:SettingsCard>
+            <controls:SettingsCard Header="{loc:Loc Common_SurfaceOpacity_Header}">
+                <controls:SettingsCard.ActionContent>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Slider Width="140" VerticalAlignment="Center" Minimum="0.2" Maximum="1"
+                                SmallChange="0.05" LargeChange="0.1"
+                                AutomationProperties.Name="{loc:Loc Common_SurfaceOpacity_Header}"
+                                Value="{Binding SystemMonitor.SurfaceOpacity, Mode=TwoWay}"/>
+                        <TextBlock Width="40" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right">
+                            <TextBlock.Text>
+                                <MultiBinding StringFormat="{}{0:P0}">
+                                    <Binding Path="SystemMonitor.SurfaceOpacity"/>
+                                    <loc:CultureBinding/>
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </StackPanel>
+                </controls:SettingsCard.ActionContent>
+            </controls:SettingsCard>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

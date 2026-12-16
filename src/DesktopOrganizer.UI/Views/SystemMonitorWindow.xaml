@@ -1,0 +1,72 @@
+﻿<Window x:Class="DesktopOrganizer.UI.Views.SystemMonitorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DesktopOrganizer.UI.Controls"
+        xmlns:loc="clr-namespace:DesktopOrganizer.UI.Localization"
+        Title="{loc:Loc SystemMonitor_Window_Title}"
+        AutomationProperties.Name="{loc:Loc SystemMonitor_Window_Title}"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        AllowsTransparency="True"
+        Background="Transparent"
+        WindowStartupLocation="Manual"
+        ShowActivated="False">
+    <!--
+        The system monitor window (ADR-007 pattern: its own window type, not a ChildWindow). A layered window like the
+        fence panels (G0: the layered path costs no more than an opaque one at 1 Hz); everything visible is drawn by
+        SystemMonitorSurface from the theme's Theme.* brushes, so nothing here hard-codes a colour. Embedding into
+        the desktop layer and the desktop-band keeping are done in code-behind after the HWND exists.
+    -->
+    <Window.ContextMenu>
+        <!-- Same menu styles as the fence panel's HeaderContextMenu (Theme.ContextMenu / Theme.MenuItem). -->
+        <ContextMenu Style="{StaticResource Theme.ContextMenu}"
+                     Opened="MonitorMenu_Opened">
+            <ContextMenu.Resources>
+                <Style TargetType="MenuItem" BasedOn="{StaticResource Theme.MenuItem}"/>
+                <Style TargetType="Separator" BasedOn="{StaticResource Theme.Separator}"/>
+            </ContextMenu.Resources>
+            <MenuItem Header="{loc:Loc SystemMonitor_Menu_Settings}" Click="SettingsMenu_Click"/>
+            <MenuItem x:Name="LockMenuItem"
+                      Header="{loc:Loc Common_LockLayout}"
+                      IsCheckable="True"
+                      Click="LockMenu_Click"/>
+            <Separator/>
+            <MenuItem Header="{loc:Loc SystemMonitor_Menu_Remove}" Click="RemoveMenu_Click"/>
+        </ContextMenu>
+    </Window.ContextMenu>
+    <Grid>
+        <!-- The fence panel's own chrome as the widget's frame (same radius, strokes, glow and accent marker, not
+             scaled with the widget). Colors, states and the margin are set in code-behind. -->
+        <controls:PanelChrome x:Name="Frame"
+                              IsHitTestVisible="False"
+                              Focusable="False"/>
+        <controls:SystemMonitorSurface x:Name="Surface"/>
+        <!-- The card's right and bottom edges resize one axis, the corner grip both. -->
+        <Border x:Name="ResizeRight"
+                Width="6"
+                HorizontalAlignment="Right"
+                Visibility="Collapsed"
+                Cursor="SizeWE"
+                Background="Transparent"/>
+        <Border x:Name="ResizeBottom"
+                Height="6"
+                VerticalAlignment="Bottom"
+                Visibility="Collapsed"
+                Cursor="SizeNS"
+                Background="Transparent"/>
+        <Border x:Name="ResizeGrip"
+                Width="16" Height="16"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                CornerRadius="0,0,8,0"
+                Opacity="0.6"
+                Visibility="Collapsed"
+                Cursor="SizeNWSE"
+                Background="{DynamicResource Theme.Surface.Card}">
+            <Path Data="M 5,13 L 13,5 M 9,13 L 13,9"
+                  Stroke="{DynamicResource Theme.Text.Secondary}"
+                  StrokeThickness="1.2"
+                  IsHitTestVisible="False"/>
+        </Border>
+    </Grid>
+</Window>

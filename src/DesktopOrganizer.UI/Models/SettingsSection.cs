@@ -1,10 +1,10 @@
-namespace DesktopOrganizer.UI.Models;
+﻿namespace DesktopOrganizer.UI.Models;
 
 /// <summary>
 /// One top-level section of the settings-window sidebar navigation
-/// (docs/prompts/settings-window-redesign.md, D-2/D-10). The sidebar shows all eight members;
+/// (docs/prompts/settings-window-redesign.md, D-2/D-10). The sidebar shows all nine members;
 /// <see cref="About"/> is rendered as a separate, visually pinned-to-the-bottom entry by
-/// <c>MainWindow.xaml</c> rather than appearing in the scrolling list of the other seven.
+/// <c>MainWindow.xaml</c> rather than appearing in the scrolling list of the other eight.
 /// </summary>
 public enum SettingsSection
 {
@@ -25,6 +25,9 @@ public enum SettingsSection
 
     /// <summary>The desktop System Icons Panel feature.</summary>
     SystemIcons,
+
+    /// <summary>The per-page system monitor strip: add/remove and customize.</summary>
+    SystemMonitor,
 
     /// <summary>Layout snapshots: save/restore/delete.</summary>
     Backup,
@@ -51,12 +54,12 @@ public sealed record SettingsSectionInfo(SettingsSection Section, string TitleKe
 
 /// <summary>
 /// The fixed sidebar catalog (docs/prompts/settings-window-redesign.md inventory table), split into
-/// <see cref="Primary"/> (the seven scrolling entries) and <see cref="About"/> (pinned separately) so
+/// <see cref="Primary"/> (the eight scrolling entries) and <see cref="About"/> (pinned separately) so
 /// <c>MainWindow.xaml</c> never needs to filter <see cref="SettingsSection.About"/> out at binding time.
 /// </summary>
 public static class SettingsSectionCatalog
 {
-    /// <summary>The seven sections shown in the sidebar's main scrolling list, in display order.</summary>
+    /// <summary>The eight sections shown in the sidebar's main scrolling list, in display order.</summary>
     public static IReadOnlyList<SettingsSectionInfo> Primary { get; } =
     [
         new(SettingsSection.General, "Settings_Nav_General", ""),
@@ -65,6 +68,7 @@ public static class SettingsSectionCatalog
         new(SettingsSection.NewPanelDefaults, "Settings_Nav_NewPanelDefaults", ""),
         new(SettingsSection.Pages, "Settings_Nav_Pages", ""),
         new(SettingsSection.SystemIcons, "Settings_Nav_SystemIcons", ""),
+        new(SettingsSection.SystemMonitor, "Settings_Nav_SystemMonitor", ""),
         new(SettingsSection.Backup, "Settings_Nav_Backup", ""),
     ];
 

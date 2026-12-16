@@ -1,0 +1,6 @@
+<Project>
+    <!-- Deliberately empty: stops MSBuild from walking up to the repository-root Directory.Build.props
+         (StyleCop, product Version/AssemblyVersion pinning, InternalsVisibleTo). This probe is the Stage 0
+         measurement spike of docs/PLANS/system-monitor-plan.md and is intentionally NOT part of
+         DesktopOrganizer.sln (same isolation scheme as tools/dpi-probe). -->
+</Project>

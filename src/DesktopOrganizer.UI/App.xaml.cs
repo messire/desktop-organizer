@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using DesktopOrganizer.Localization;
@@ -47,6 +47,7 @@ public partial class App : Application
     private IMonitorService? _monitorService;
     private IAppSettings? _appSettings;
     private ISystemIconsPanelManager? _systemIconsPanel;
+    private ISystemMonitorManager? _systemMonitor;
     private IGestureDiagnostics? _gestureDiagnostics;
     private IDiagnosticsLog? _diagnosticsLog;
     private IApplicationStateService? _applicationState;
@@ -88,6 +89,9 @@ public partial class App : Application
 
     private ISystemIconsPanelManager SystemIconsPanel
         => (_systemIconsPanel ??= _serviceProvider.GetService<ISystemIconsPanelManager>())!;
+
+    private ISystemMonitorManager SystemMonitor
+        => (_systemMonitor ??= _serviceProvider.GetService<ISystemMonitorManager>())!;
 
     private IApplicationStateService ApplicationState
         => (_applicationState ??= _serviceProvider.GetService<IApplicationStateService>())!;
@@ -332,7 +336,8 @@ public partial class App : Application
                 DesktopIcons,
                 TrayIconManager,
                 _serviceProvider.GetService<IAppLog>() ?? AppLog.Current,
-                DesktopScale);
+                DesktopScale,
+                reassertSystemMonitor: SystemMonitor.ReassertAfterShellRestart);
             _shellRecovery.Start();
         }
         catch (Exception ex)
@@ -517,6 +522,10 @@ public partial class App : Application
 
         SystemIconsPanel.Load();
         SystemIconsPanel.Apply();
+
+        // The system monitor of the active page (if it has one) — after the pages are loaded (PageManager exists
+        // since InitTrayIcon) and before the write barrier below: Start() only reads, nothing is persisted here.
+        SystemMonitor.Start();
 
         // Second half of the write barrier (ADR-024 D-11 / finalization MAJOR M-1): every one of the
         // four state-owning consumers has now had the chance to read its own slice of the document

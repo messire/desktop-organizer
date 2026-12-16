@@ -151,7 +151,7 @@ public class SchemaContractTests
     public void AllDtos_HaveExactlyOneJsonExtensionDataProperty()
     {
         var dtoTypes = GetDtoTypes();
-        Assert.Equal(10, dtoTypes.Count);
+        Assert.Equal(12, dtoTypes.Count); // 12th: SystemMonitorAppearanceDto (revision 2, ADR-051)
 
         foreach (var type in dtoTypes)
         {

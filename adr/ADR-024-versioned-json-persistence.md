@@ -1,6 +1,6 @@
 # ADR-024: Versioned JSON Persistence for Structural Application State
 
-**Статус:** Accepted — Amended 2026-09-22 (ADR-025: схема v3→v4, `accentColor`, лоссивная миграция `#1E1E1E` → `#6B7280`); Amended 2026-09-22 (ADR-028: схема v4→v5, аддитивные `geometryMode`/`widthSpanUnits`/`heightSpanUnits`/`iconLayoutPolicy`/`sizingMode`); Amended 2026-09-25 (раздельные корни хранилища Debug/Release); Amended 2026-09-27 (ADR-032: аддитивный скаляр `IAppSettings.Language`, единственное расширение `user.config` с явного разрешения пользователя); Amended 2026-09-29 (ADR-043: схема v5→v6, `pages.ids[]` → `pages.items[{id,name?}]`, с явного разрешения пользователя); Amended 2026-10-09 (ADR-audit WP-B: read-only сессия видна пользователю — UI читает `IApplicationStateStore.IsWritable`, drop не двигает файлы, `LayoutSnapshotService.Restore` в read-only не возвращает файлы; формат и семантика записи не менялись); Amended 2026-10-10 (решение пользователя «Аддитивная ревизия схемы»: схема v7 + envelope-ключ `schemaRevision`, round-trip неизвестных полей, толерантные enum, `V6ToV7Migration` — тождественная; читаются файлы того же major с более высокой ревизией; D-5 — четыре reserved-ключа, D-7 rung 1 — см. раздел «Amendment 2026-10-10»; после перехода на v7 каждый запуск ≤0.8.0 остаётся read-only, пока файл не восстановлен из premigration-бэкапа или не возвращена сборка ≥v7 — однократно лишь событие major-bump)
+**Статус:** Accepted — Amended 2026-09-22 (ADR-025: схема v3→v4, `accentColor`, лоссивная миграция `#1E1E1E` → `#6B7280`); Amended 2026-09-22 (ADR-028: схема v4→v5, аддитивные `geometryMode`/`widthSpanUnits`/`heightSpanUnits`/`iconLayoutPolicy`/`sizingMode`); Amended 2026-09-25 (раздельные корни хранилища Debug/Release); Amended 2026-09-27 (ADR-032: аддитивный скаляр `IAppSettings.Language`, единственное расширение `user.config` с явного разрешения пользователя); Amended 2026-09-29 (ADR-043: схема v5→v6, `pages.ids[]` → `pages.items[{id,name?}]`, с явного разрешения пользователя); Amended 2026-10-09 (ADR-audit WP-B: read-only сессия видна пользователю — UI читает `IApplicationStateStore.IsWritable`, drop не двигает файлы, `LayoutSnapshotService.Restore` в read-only не возвращает файлы; формат и семантика записи не менялись); Amended 2026-10-10 (решение пользователя «Аддитивная ревизия схемы»: схема v7 + envelope-ключ `schemaRevision`, round-trip неизвестных полей, толерантные enum, `V6ToV7Migration` — тождественная; читаются файлы того же major с более высокой ревизией; D-5 — четыре reserved-ключа, D-7 rung 1 — см. раздел «Amendment 2026-10-10»; после перехода на v7 каждый запуск ≤0.8.0 остаётся read-only, пока файл не восстановлен из premigration-бэкапа или не возвращена сборка ≥v7 — однократно лишь событие major-bump); Amended 2026-12-14 (ADR-051: ревизия 1 — аддитивное поле `pages.items[].systemMonitor`, с явного поштучного разрешения пользователя; `schemaVersion` остаётся 7, миграции нет)
 
 Branch `refactor/versioned-json-store` (from `rc/0.4.0`). Implementation master plan:
 `docs/PLANS/phase-4-versioned-json-store.md` (D-0..D-13, risks R-1..R-14). Commits `131f009`(plan)
@@ -732,6 +732,30 @@ read-only без уведомления. Формулировка вынесен
 пути, `LayoutSnapshotService`, `PageManagerService`, `SystemIconsPanelManager`, `StateJson`, миграции V1–V5.
 `user.config`/`IAppSettings` forward-compat этим Amendment **не покрыт** (R12).
 
+## Amendment 2026-12-14 (ADR-051): ревизия 1 — `pages.items[].systemMonitor`
+
+**Явное разрешение пользователя (2026-12-14)** на **одно** новое persisted-поле по механизму аддитивных ревизий
+(Amendment 2026-10-10; разрешение поштучное, на общее право оно не распространяется). Решение и обоснование —
+[ADR-051](ADR-051-system-monitor-panel.md) (D-9), план — [docs/PLANS/system-monitor-plan.md](../docs/PLANS/system-monitor-plan.md) §1.2.
+
+**Что изменилось.** `StateEnvelope.CurrentSchemaRevision` 0 → **1**; в `PageStateDto` добавлен опциональный ключ
+`systemMonitor` (`SystemMonitorStateDto`: `geometry`, `blocks`, `pingHost`, `wanIp`, `[JsonExtensionData] Extras`);
+golden-фикстура `v7-r1-full.json` (требование `SchemaContractTests.RevisionFixtures_ExistForEveryRevisionUpToCurrent`).
+`schemaVersion` остаётся **7**, миграции **нет**, `V6ToV7Migration` не менялась.
+
+**Правило аддитивности — проверено поштучно (ADR-051 D-9):** новый опциональный ключ существующего элемента
+`pages.items[]`; отсутствие ключа ⇒ монитора нет, документ байт-в-байт как у r0 (кроме `schemaRevision`); не «must-understand»
+(сборка r0 держит объект в `PageStateDto.Extras` и пишет его обратно как есть); терпит устаревание (неизвестные имена
+блоков и под-ключи сохраняются, битая геометрия — существующий clamp); не envelope-ключ и не новый вид элементов массива.
+
+**Почему не флаг на панели.** Правило 3 называет анти-примером «новый вид панели, который старая сборка отрисовала бы как
+обычную»: ключ на `panels[]` r0 показал бы пустым fence, куда можно бросать файлы (Move-семантика ADR-009). Ключ на
+странице r0 просто не знает и не рисует.
+
+**Не менялось.** `IAppSettings`/`user.config`, `JsonApplicationStateStore`, протокол записи, карантин, `.bak`,
+advisory lock, `LayoutSnapshotService` (снапшоты монитор не включают), остальные DTO. Любой будущий под-ключ
+`systemMonitor` — новое persisted-поле и требует отдельного «да».
+
 ## Amendments (сводка)
 
 | Дата | Источник | Что изменилось | Какие разделы/решения больше не действуют |
@@ -743,8 +767,9 @@ read-only без уведомления. Формулировка вынесен
 | 2026-09-29 | [ADR-043](ADR-043-page-display-names.md) | v5→v6: `pages.items[{id,name?}]` | Описание `pages.ids[]` |
 | 2026-10-09 | ADR-audit WP-B | Read-only сессия: UI читает `IsWritable` (drop без `MoveIn`, эффект `Copy`, `ReadOnlySessionNotice`, hint, суффикс tooltip трея); `LayoutSnapshotService.Restore` в read-only не возвращает файлы. Формат/семантика записи не менялись | Допущение «read-only сессия невидима пользователю» (D-7 rung 7, D-8) |
 | 2026-10-10 | Решение пользователя «Аддитивная ревизия схемы» (коммит `5633bb4`, [план](../docs/PLANS/schema-additive-revision-v7.md)) | v6→v7 (тождественная) + envelope-ключ `schemaRevision` (`CurrentSchemaRevision = 0`); round-trip неизвестных полей (`[JsonExtensionData]` на 10 DTO, `ChildWindowModel.PersistedExtras`, `UnknownFieldLedger`); толерантные enum (`TolerantEnumParser`, `PreservedEnumValue`); файл того же major с более высокой ревизией открывается writable; `MigrationJson.CloneAllExcept` обязателен для миграций ≥v6; дефект `StateMigrationRunner` (терял бы `schemaRevision`) исправлен | D-5 «три reserved-ключа» (теперь четыре); D-7 rung 1 «`schemaVersion ≤ Current`» как единственное условие (теперь и любая ревизия того же major); допущение «любое новое поле = bump major»; «версия схемы — 6» |
+| 2026-12-14 | [ADR-051](ADR-051-system-monitor-panel.md), явное поштучное разрешение пользователя 2026-12-14 | **Ревизия 1** (`CurrentSchemaRevision` 0 → 1): аддитивный ключ `pages.items[].systemMonitor` (`geometry`/`blocks`/`pingHost`/`wanIp` + extras), без миграции, `schemaVersion` остаётся 7; golden `v7-r1-full.json`; r0-сборка сохраняет ключ через `PageStateDto.Extras` | Допущение «ревизия схемы — 0 / новых persisted-полей с данными нет» (Amendment 2026-10-10, «Границы разрешения»: механизм введён, поля — нет; теперь первое поле) |
 
-Текущая версия схемы — **7, ревизия 0** (`schemaVersion = 7`, `schemaRevision = 0`); механизм хранения заморожен
+Текущая версия схемы — **7, ревизия 1** (`schemaVersion = 7`, `schemaRevision = 1`); механизм хранения заморожен
 (`CLAUDE.md`): bump major, новые миграции, **каждое** новое persisted-поле (даже аддитивное через `schemaRevision`) и
 скаляры `IAppSettings` — только с явного разрешения пользователя в самой задаче.
 

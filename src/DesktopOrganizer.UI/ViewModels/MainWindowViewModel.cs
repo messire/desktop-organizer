@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -81,6 +81,12 @@ public class MainWindowViewModel : INotifyPropertyChanged
     /// DI-provided, <see langword="null"/> only for a host that never shows the Backup section (unit tests).
     /// </summary>
     public ManagedStorageOrphansViewModel? StorageOrphans { get; }
+
+    /// <summary>
+    /// The "System monitor" settings section's sub-ViewModel (add/remove the active page's monitor, blocks, ping host,
+    /// WAN lookup); <see langword="null"/> when no monitor manager was supplied (tests).
+    /// </summary>
+    public SystemMonitorSettingsViewModel? SystemMonitor { get; }
 
     /// <summary>
     /// Global default settings for new panels and grid/snap behavior (REFACTORING_PLAN.md §5.3).
@@ -211,6 +217,13 @@ public class MainWindowViewModel : INotifyPropertyChanged
     {
         get => GlobalDefaults.GridSnapDistance;
         set => GlobalDefaults.GridSnapDistance = value;
+    }
+
+    /// <summary>Minimum distance (px) between system monitor widgets (Layout &amp; snapping section).</summary>
+    public int MonitorWidgetGap
+    {
+        get => GlobalDefaults.MonitorWidgetGap;
+        set => GlobalDefaults.MonitorWidgetGap = value;
     }
 
     /// <summary>
@@ -603,6 +616,7 @@ public class MainWindowViewModel : INotifyPropertyChanged
     /// <param name="desktopIcons">Backs <see cref="DesktopIconsVisible"/> (the "Show desktop icons" toggle in General).</param>
     /// <param name="appLog">See <see cref="Log"/>.</param>
     /// <param name="storageOrphans">See <see cref="StorageOrphans"/>. Appended last to keep existing positional call sites compiling.</param>
+    /// <param name="systemMonitor">See <see cref="SystemMonitor"/>. Appended after <paramref name="storageOrphans"/> for the same reason.</param>
     public MainWindowViewModel(
         IWindowManager windowManager,
         IAppSettings appSettings,
@@ -622,9 +636,11 @@ public class MainWindowViewModel : INotifyPropertyChanged
         IStatusNotifier statusNotifier,
         IDesktopIconsService desktopIcons,
         IAppLog? appLog = null,
-        ManagedStorageOrphansViewModel? storageOrphans = null)
+        ManagedStorageOrphansViewModel? storageOrphans = null,
+        SystemMonitorSettingsViewModel? systemMonitor = null)
     {
         StorageOrphans = storageOrphans;
+        SystemMonitor = systemMonitor;
         _windowManager = windowManager;
         _appSettings = appSettings;
         _autostart = autostart;

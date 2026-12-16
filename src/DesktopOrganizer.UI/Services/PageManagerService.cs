@@ -1,4 +1,4 @@
-using DesktopOrganizer.Services.Abstractions;
+﻿using DesktopOrganizer.Services.Abstractions;
 using DesktopOrganizer.UI.Models;
 using DesktopOrganizer.UI.State;
 
@@ -285,6 +285,19 @@ public class PageManagerService : IPageManager
         Save();
         PagesChanged?.Invoke();
 
+        return true;
+    }
+
+    /// <inheritdoc />
+    public bool SetSystemMonitor(string pageId, SystemMonitorState? state)
+    {
+        var index = _pages.FindIndex(p => p.Id == pageId);
+        if (index < 0 || Equals(_pages[index].SystemMonitor, state))
+        {
+            return false;
+        }
+
+        _pages[index] = _pages[index] with { SystemMonitor = state };
         return true;
     }
 

@@ -21,6 +21,10 @@
         <Setting Name="GridSnapDistance" Type="System.Int32" Scope="User">
             <Value Profile="(Default)">12</Value>
         </Setting>
+        <!-- Minimum distance between system monitor widgets while dragging (ADR-051 amendment 2026-12-15). -->
+        <Setting Name="MonitorWidgetGap" Type="System.Int32" Scope="User">
+            <Value Profile="(Default)">8</Value>
+        </Setting>
         <Setting Name="HasShownMoveHint" Type="System.Boolean" Scope="User">
             <Value Profile="(Default)">False</Value>
         </Setting>

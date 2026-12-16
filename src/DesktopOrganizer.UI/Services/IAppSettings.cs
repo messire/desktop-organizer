@@ -33,6 +33,13 @@ public interface IAppSettings
     int GridSnapDistance { get; set; }
 
     /// <summary>
+    /// Minimum distance (in pixels) a system monitor widget keeps from the other widgets and from panels while it is
+    /// dragged; it also is the distance the widget's edge magnet docks it at. Applies to monitor widgets only, panels
+    /// keep their own rules. Default: 8 (the gap between the cards of the old one-window strip).
+    /// </summary>
+    int MonitorWidgetGap { get; set; }
+
+    /// <summary>
     /// <see langword="true"/> once the one-time Move-semantics hint (shown the first time a
     /// drag-drop into a panel actually moves a file/folder into app-managed storage) has been
     /// displayed. Defaults to <see langword="false"/>; flips to <see langword="true"/> after the

@@ -168,6 +168,19 @@ public class GlobalDefaultsViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Minimum distance (px) between system monitor widgets (<see cref="IAppSettings.MonitorWidgetGap"/>).</summary>
+    public int MonitorWidgetGap
+    {
+        get => _appSettings.MonitorWidgetGap;
+        set
+        {
+            if (_appSettings.MonitorWidgetGap == value) return;
+            _appSettings.MonitorWidgetGap = value;
+            _appSettings.Save();
+            OnPropertyChanged(nameof(MonitorWidgetGap));
+        }
+    }
+
     /// <summary>
     /// Default background colour (hex) for new panels. Setting it directly (bypassing
     /// <see cref="DefaultColors"/>'s own accent proxy — e.g. via <c>MainWindowViewModel</c>'s legacy

@@ -801,6 +801,12 @@
   <data name="Settings_Layout_MagnetDistance_RequiresSnap_Message" xml:space="preserve">
     <value>Требует включённого параметра «Привязка позиции панели к сетке».</value>
   </data>
+  <data name="Settings_Layout_MonitorWidgetGap_Description" xml:space="preserve">
+    <value>Зазор между виджетами и до панелей, он же шаг размера. С Alt виджет двигается свободно.</value>
+  </data>
+  <data name="Settings_Layout_MonitorWidgetGap_Header" xml:space="preserve">
+    <value>Минимальное расстояние между виджетами монитора</value>
+  </data>
   <data name="Settings_Layout_NormalModeGestures_Description" xml:space="preserve">
     <value>Какие жесты перемещения и изменения размера панели остаются доступны, когда режим изменения расположения выключен.</value>
   </data>
@@ -1198,4 +1204,183 @@
     <value>DesktopOrganizer готов к работе</value>
   </data>
   <!-- ==== END First run ==== -->
+  <!-- ==== BEGIN System monitor (SystemMonitor_, Settings_SystemMonitor_) ==== -->
+  <data name="Settings_Nav_SystemMonitor" xml:space="preserve">
+    <value>Системный монитор</value>
+  </data>
+  <data name="Settings_SystemMonitor_OnPage_Header" xml:space="preserve">
+    <value>Монитор на этой странице</value>
+  </data>
+  <data name="Settings_SystemMonitor_OnPage_Description" xml:space="preserve">
+    <value>Полоса с часами, дисками, ЦП, сетью и списками процессов.</value>
+  </data>
+  <data name="Settings_SystemMonitor_Add_Button" xml:space="preserve">
+    <value>Добавить</value>
+  </data>
+  <data name="Settings_SystemMonitor_Remove_Button" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="Settings_SystemMonitor_Blocks_Header" xml:space="preserve">
+    <value>Блоки</value>
+  </data>
+  <data name="Settings_SystemMonitor_NoMonitor_Message" xml:space="preserve">
+    <value>Сначала добавьте монитор на эту страницу.</value>
+  </data>
+  <data name="Settings_SystemMonitor_PingHost_Header" xml:space="preserve">
+    <value>Хост для ping</value>
+  </data>
+  <data name="Settings_SystemMonitor_PingHost_Description" xml:space="preserve">
+    <value>Имя хоста или IPv4-адрес. На этот хост каждые 5 секунд отправляется ICMP-ping.</value>
+  </data>
+  <data name="Settings_SystemMonitor_Appearance_Header" xml:space="preserve">
+    <value>Внешний вид</value>
+  </data>
+  <data name="Settings_SystemMonitor_ResetAppearance_Description" xml:space="preserve">
+    <value>Вернуть цвета и прозрачность монитора к теме приложения.</value>
+  </data>
+  <data name="Settings_SystemMonitor_Colors_Header" xml:space="preserve">
+    <value>Другие цвета</value>
+  </data>
+  <data name="Settings_SystemMonitor_Colors_Description" xml:space="preserve">
+    <value>Пустое поле — цвет подбирается под выбранный выше пресет.</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Theme_Button" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Background" xml:space="preserve">
+    <value>Фон карточек</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Upload" xml:space="preserve">
+    <value>График отдачи</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Map" xml:space="preserve">
+    <value>Карта</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_Dot" xml:space="preserve">
+    <value>Точка местоположения</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_LoadLow" xml:space="preserve">
+    <value>Нагрузка: низкая</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_LoadMedium" xml:space="preserve">
+    <value>Нагрузка: средняя</value>
+  </data>
+  <data name="Settings_SystemMonitor_Color_LoadHigh" xml:space="preserve">
+    <value>Нагрузка: высокая</value>
+  </data>
+  <data name="Settings_SystemMonitor_WanIp_Header" xml:space="preserve">
+    <value>Показывать внешний IP и место</value>
+  </data>
+  <data name="Settings_SystemMonitor_WanIp_Description" xml:space="preserve">
+    <value>Узнаёт ваш публичный адрес раз в 15 минут и отмечает его на карте.</value>
+  </data>
+  <data name="Settings_SystemMonitor_WanIp_Privacy" xml:space="preserve">
+    <value>Выключено по умолчанию. Раз в 15 мин узнаёт у get.geojs.io ваш публичный IP и примерное место.</value>
+  </data>
+  <data name="SystemMonitor_Window_Title" xml:space="preserve">
+    <value>Системный монитор</value>
+  </data>
+  <data name="SystemMonitor_Block_Clock" xml:space="preserve">
+    <value>Часы и дата</value>
+  </data>
+  <data name="SystemMonitor_Block_Disks" xml:space="preserve">
+    <value>Диски</value>
+  </data>
+  <data name="SystemMonitor_Block_Cpu" xml:space="preserve">
+    <value>Ядра ЦП</value>
+  </data>
+  <data name="SystemMonitor_Block_Net" xml:space="preserve">
+    <value>График сети</value>
+  </data>
+  <data name="SystemMonitor_Block_TopCpu" xml:space="preserve">
+    <value>Топ по ЦП</value>
+  </data>
+  <data name="SystemMonitor_Block_TopGpu" xml:space="preserve">
+    <value>Топ по GPU</value>
+  </data>
+  <data name="SystemMonitor_Block_TopRam" xml:space="preserve">
+    <value>Топ по ОЗУ</value>
+  </data>
+  <data name="SystemMonitor_Block_Ip" xml:space="preserve">
+    <value>IP-адреса</value>
+  </data>
+  <data name="SystemMonitor_Block_Ping" xml:space="preserve">
+    <value>Ping и статус</value>
+  </data>
+  <data name="SystemMonitor_Block_Map" xml:space="preserve">
+    <value>Карта мира</value>
+  </data>
+  <data name="SystemMonitor_Label_TopCpu" xml:space="preserve">
+    <value>ТОП ЦП</value>
+  </data>
+  <data name="SystemMonitor_Label_TopGpu" xml:space="preserve">
+    <value>ТОП GPU</value>
+  </data>
+  <data name="SystemMonitor_Label_TopRam" xml:space="preserve">
+    <value>ТОП ОЗУ</value>
+  </data>
+  <data name="SystemMonitor_Label_Up" xml:space="preserve">
+    <value>ИСХ</value>
+  </data>
+  <data name="SystemMonitor_Label_Down" xml:space="preserve">
+    <value>ВХ</value>
+  </data>
+  <data name="SystemMonitor_Label_Free" xml:space="preserve">
+    <value>СВОБОДНО</value>
+  </data>
+  <data name="SystemMonitor_Label_Lan" xml:space="preserve">
+    <value>LAN</value>
+  </data>
+  <data name="SystemMonitor_Label_Wan" xml:space="preserve">
+    <value>WAN</value>
+  </data>
+  <data name="SystemMonitor_Label_Ping" xml:space="preserve">
+    <value>Ping</value>
+  </data>
+  <data name="SystemMonitor_Label_Status" xml:space="preserve">
+    <value>Статус</value>
+  </data>
+  <data name="SystemMonitor_Label_Connected" xml:space="preserve">
+    <value>Подключено</value>
+  </data>
+  <data name="SystemMonitor_Label_NoReply" xml:space="preserve">
+    <value>Нет ответа</value>
+  </data>
+  <data name="SystemMonitor_Label_NotAvailable" xml:space="preserve">
+    <value>н/д</value>
+  </data>
+  <data name="SystemMonitor_Unit_B" xml:space="preserve">
+    <value>Б</value>
+  </data>
+  <data name="SystemMonitor_Unit_KB" xml:space="preserve">
+    <value>КБ</value>
+  </data>
+  <data name="SystemMonitor_Unit_MB" xml:space="preserve">
+    <value>МБ</value>
+  </data>
+  <data name="SystemMonitor_Unit_GB" xml:space="preserve">
+    <value>ГБ</value>
+  </data>
+  <data name="SystemMonitor_Unit_TB" xml:space="preserve">
+    <value>ТБ</value>
+  </data>
+  <data name="SystemMonitor_Unit_Ms" xml:space="preserve">
+    <value>мс</value>
+  </data>
+  <data name="SystemMonitor_Menu_Settings" xml:space="preserve">
+    <value>Параметры системного монитора…</value>
+  </data>
+  <data name="SystemMonitor_Menu_Remove" xml:space="preserve">
+    <value>Удалить системный монитор</value>
+  </data>
+  <data name="SystemMonitor_Confirm_Remove_Title" xml:space="preserve">
+    <value>Удаление системного монитора</value>
+  </data>
+  <data name="SystemMonitor_Confirm_Remove_Message" xml:space="preserve">
+    <value>Удалить системный монитор с этой страницы? Его можно снова добавить в параметрах.</value>
+  </data>
+  <data name="Settings_SystemMonitor_ActivePage_Format" xml:space="preserve">
+    <value>Относится к активной странице: {0}.</value>
+  </data>
+  <!-- ==== END System monitor ==== -->
 </root>

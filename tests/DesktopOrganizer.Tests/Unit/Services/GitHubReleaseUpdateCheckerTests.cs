@@ -43,7 +43,7 @@ public class GitHubReleaseUpdateCheckerTests
         var handler = FakeHandler.Ok(ReleaseJson(currentTag, $"https://github.com/messire/desktop-organizer/releases/tag/{currentTag}"));
         var sut = new GitHubReleaseUpdateChecker(handler, _log);
 
-        var result = await sut.CheckForUpdatesAsync(UpdateChannel.Stable);
+        var result = await sut.CheckForUpdatesAsync(RunningBuildChannel());
 
         Assert.Equal(UpdateCheckStatus.UpToDate, result.Status);
         Assert.Null(result.LatestVersion);
@@ -58,7 +58,8 @@ public class GitHubReleaseUpdateCheckerTests
         var handler = FakeHandler.Ok(ReleaseJson(olderTag, $"https://github.com/messire/desktop-organizer/releases/tag/{olderTag}"));
         var sut = new GitHubReleaseUpdateChecker(handler, _log);
 
-        var result = await sut.CheckForUpdatesAsync(UpdateChannel.Stable);
+        // On the running build's own channel: a pre-release build on Stable is offered a rollback instead (ADR-052).
+        var result = await sut.CheckForUpdatesAsync(RunningBuildChannel());
 
         Assert.Equal(UpdateCheckStatus.UpToDate, result.Status);
     }
@@ -83,15 +84,22 @@ public class GitHubReleaseUpdateCheckerTests
     [Fact]
     public async Task CheckForUpdatesAsync_StableChannel_IgnoresPrereleases()
     {
-        var (currentTag, _, newerTag) = BuildRelativeTags();
+        var (_, _, newerTag) = BuildRelativeTags();
+        var stableTag = CurrentCoreTag();
         var body = ReleasesJson(
             Release($"{newerTag}-preview.1", prerelease: true),
-            Release(currentTag, prerelease: false));
+            Release(stableTag, prerelease: false));
         var sut = new GitHubReleaseUpdateChecker(FakeHandler.Ok(body), _log);
 
         var result = await sut.CheckForUpdatesAsync(UpdateChannel.Stable);
 
-        Assert.Equal(UpdateCheckStatus.UpToDate, result.Status);
+        // The pre-release is never offered. A release build is up to date with its own core version; a
+        // pre-release build of that core version is offered the stable release (semver: 1.2.0 > 1.2.0-preview.1).
+        Assert.NotEqual($"{newerTag}-preview.1".TrimStart('v'), result.LatestVersion);
+        if (IsRunningPrerelease())
+            Assert.Equal(UpdateCheckStatus.UpdateAvailable, result.Status);
+        else
+            Assert.Equal(UpdateCheckStatus.UpToDate, result.Status);
     }
 
     /// <summary>Verifies that a release flagged as pre-release by GitHub stays out of Stable even when its tag has no suffix.</summary>
@@ -332,14 +340,32 @@ public class GitHubReleaseUpdateCheckerTests
     {
         Assert.True(SemVersion.TryParse(AppVersionInfo.Display, out var current), $"AppVersionInfo.Display ('{AppVersionInfo.Display}') must itself be a valid semver.");
 
-        var currentTag = $"v{current!.Major}.{current.Minor}.{current.Patch}";
-        var olderTag = current.Patch > 0
+        // The running build's own full version, pre-release suffix included (a Preview build is e.g. 1.2.0-preview.1).
+        var currentTag = $"v{AppVersionInfo.Display}";
+        var olderTag = current!.Patch > 0
             ? $"v{current.Major}.{current.Minor}.{current.Patch - 1}"
             : $"v{current.Major}.{Math.Max(current.Minor - 1, 0)}.0";
         var newerTag = $"v{current.Major}.{current.Minor}.{current.Patch + 1}";
 
         return (currentTag, olderTag, newerTag);
     }
+
+    /// <summary>The running build's core version as a stable tag, without any pre-release suffix.</summary>
+    private static string CurrentCoreTag()
+    {
+        Assert.True(SemVersion.TryParse(AppVersionInfo.Display, out var current));
+        return $"v{current!.Major}.{current.Minor}.{current.Patch}";
+    }
+
+    /// <summary>Whether the running build itself is a pre-release (built from the <c>preview</c> branch, ADR-052).</summary>
+    private static bool IsRunningPrerelease()
+    {
+        Assert.True(SemVersion.TryParse(AppVersionInfo.Display, out var current));
+        return current!.Prerelease is not null;
+    }
+
+    /// <summary>The channel a user of the running build would be on: Preview for a pre-release build, otherwise Stable.</summary>
+    private static UpdateChannel RunningBuildChannel() => IsRunningPrerelease() ? UpdateChannel.Preview : UpdateChannel.Stable;
 
     /// <summary>Builds a GitHub "list releases" JSON body holding one release with just its tag and page.</summary>
     private static string ReleaseJson(string tagName, string htmlUrl) =>

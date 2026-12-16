@@ -3,6 +3,17 @@
 Versions follow SemVer: patch for fixes only, minor for backward-compatible features, major for breaking changes such as a `schemaVersion` bump (rule: [CLAUDE.md → Версии](CLAUDE.md)).
 
 ## [Unreleased]
+- Fixed: resizing a monitor widget next to another one could stop up to one step short of the minimum distance, so the gap could only be closed by dragging the widget away and back. The size now reaches exactly the minimum distance, and an edge also lines up with the edge of a widget beside it.
+- Added a system monitor on the desktop (one per page): clock, disks, per-core CPU, network graph, top-10 processes by CPU/GPU/RAM, LAN/WAN IP, ping and a world map. It costs a fraction of a percent of CPU, sleeps when its page is inactive, the session is locked or the display is off, and is configured in the Settings window. The WAN IP lookup (get.geojs.io, also gives the approximate location shown as a pulsing dot on the map) is off by default; the ping host is configurable (default 1.1.1.1).
+- System monitor widgets have the same frame as panels: corner radius, border, accent line and corner marker, and the hover/drag highlight. The frame no longer gets thinner or thicker with the widget's size.
+- Dragging a monitor widget snaps it like a panel: to the panel grid (grid step and magnet distance from Layout & snapping), to the edges of the other widgets and panels, and it never overlaps them. Hold Alt to move it freely. New setting in Layout & snapping: minimum distance between monitor widgets (default 8 px; widgets only, panels are not affected).
+- Resizing a monitor widget changes its width and height independently, in steps of the minimum widget distance (smoothly when it is 0).
+- Monitor widgets can also be resized by the right edge (width only) and the bottom edge (height only), besides the corner. The content fills the new proportions (wider graphs, bars and names, more space between rows) instead of being centred with empty margins.
+- The step applies to the visible card, so widgets of equal size line up, and a widget no longer grows over its neighbours or panels. A narrow widget can be made narrower than 160 px.
+- State schema stays v7 and gains additive revision 1 (`pages.items[].systemMonitor`, no migration): this is a minor release. An older v7 build opens the file and keeps the monitor data, but does not show the monitor.
+- The monitor has its own appearance settings like a panel: accent and text color and card opacity. Stored as additive schema revision 2 (`pages.items[].systemMonitor.appearance`, no migration).
+- The monitor cards follow the chosen colors like a panel: the light/dark mode picks a light or dark card, the accent tints it, and the load colors, map and graph stay readable on it. Every color can also be set on its own: card background, text, accent, upload graph, map, location dot and the low/medium/high load scale.
+- Each monitor widget (clock, disks, CPU, network, the three top lists, the map card) is its own window that can be moved and resized like a panel; by default they sit where the strip had them. Stored as additive schema revision 3 (`systemMonitor.widgets` and the new `appearance` colors, no migration).
 - Update channels: Stable (default) and Preview in Settings → About. Preview also offers pre-release builds.
 - "Install" downloads the release, checks its SHA-256 and updates the app in place; from a preview build, switching to Stable offers a rollback to the latest stable release.
 - Released under the MIT License; source published on GitHub.

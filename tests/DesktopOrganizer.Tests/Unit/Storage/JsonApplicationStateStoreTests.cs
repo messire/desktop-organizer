@@ -861,10 +861,10 @@ public class JsonApplicationStateStoreTests
     /// <summary>
     /// Verifies the v6 -&gt; v7 upgrade end to end with the real <see cref="V6ToV7Migration"/>: a v6 primary writes
     /// <c>application-state.premigration-v6.json</c> and the primary becomes <c>schemaVersion 7</c> with
-    /// <c>schemaRevision 0</c> and the payload unchanged.
+    /// the current <c>schemaRevision</c> (<see cref="StateEnvelope.CurrentSchemaRevision"/>) and the payload unchanged.
     /// </summary>
     [Fact]
-    public void Load_V6Primary_WritesPremigrationV6Backup_AndV7WithRevision0()
+    public void Load_V6Primary_WritesPremigrationV6Backup_AndV7WithCurrentRevision()
     {
         var (root, paths) = BuildPaths();
         try
@@ -885,7 +885,7 @@ public class JsonApplicationStateStoreTests
 
             var onDisk = (JsonObject)JsonNode.Parse(File.ReadAllText(paths.PrimaryFilePath))!;
             Assert.Equal(7, onDisk["schemaVersion"]!.GetValue<int>());
-            Assert.Equal(0, onDisk["schemaRevision"]!.GetValue<int>());
+            Assert.Equal(StateEnvelope.CurrentSchemaRevision, onDisk["schemaRevision"]!.GetValue<int>());
             Assert.Equal("v6", onDisk["marker"]!.GetValue<string>());
             Assert.Equal(1, onDisk["futureKey"]!["a"]!.GetValue<int>());
         }

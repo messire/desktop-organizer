@@ -3,6 +3,7 @@
 Versions follow SemVer: patch for fixes only, minor for backward-compatible features, major for breaking changes such as a `schemaVersion` bump (rule: [CLAUDE.md → Версии](CLAUDE.md)).
 
 ## [Unreleased]
+- Fixed: resizing a monitor widget next to another one could stop up to one step short of the minimum distance, so the gap could only be closed by dragging the widget away and back. The size now reaches exactly the minimum distance, and an edge also lines up with the edge of a widget beside it.
 - Added a system monitor on the desktop (one per page): clock, disks, per-core CPU, network graph, top-10 processes by CPU/GPU/RAM, LAN/WAN IP, ping and a world map. It costs a fraction of a percent of CPU, sleeps when its page is inactive, the session is locked or the display is off, and is configured in the Settings window. The WAN IP lookup (get.geojs.io, also gives the approximate location shown as a pulsing dot on the map) is off by default; the ping host is configurable (default 1.1.1.1).
 - System monitor widgets have the same frame as panels: corner radius, border, accent line and corner marker, and the hover/drag highlight. The frame no longer gets thinner or thicker with the widget's size.
 - Dragging a monitor widget snaps it like a panel: to the panel grid (grid step and magnet distance from Layout & snapping), to the edges of the other widgets and panels, and it never overlaps them. Hold Alt to move it freely. New setting in Layout & snapping: minimum distance between monitor widgets (default 8 px; widgets only, panels are not affected).

@@ -3,6 +3,8 @@
 Versions follow SemVer: patch for fixes only, minor for backward-compatible features, major for breaking changes such as a `schemaVersion` bump (rule: [CLAUDE.md → Версии](CLAUDE.md)).
 
 ## [Unreleased]
+
+## [1.2.0-preview.6] — 2026-12-16
 - Fixed: resizing a monitor widget next to another one could stop up to one step short of the minimum distance, so the gap could only be closed by dragging the widget away and back. The size now reaches exactly the minimum distance, and an edge also lines up with the edge of a widget beside it.
 
 ## [1.2.0-preview.5] — 2026-12-16

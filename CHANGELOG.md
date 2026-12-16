@@ -3,11 +3,11 @@
 Versions follow SemVer: patch for fixes only, minor for backward-compatible features, major for breaking changes such as a `schemaVersion` bump (rule: [CLAUDE.md → Версии](CLAUDE.md)).
 
 ## [Unreleased]
-- Monitor widgets can also be resized by the right edge (width only) and the bottom edge (height only), besides the corner. The content fills the new proportions (wider graphs, bars and names, more space between rows) instead of being centred with empty margins.
-- The step applies to the visible card, so widgets of equal size line up, and a widget no longer grows over its neighbours or panels. A narrow widget can be made narrower than 160 px.
 
 ## [1.2.0-preview.5] — 2026-12-16
-- Resizing a monitor widget changes its width and height independently, in steps of the minimum widget distance (smoothly when it is 0). The content keeps its proportions and is centred in the card.
+- Resizing a monitor widget changes its width and height independently, in steps of the minimum widget distance (smoothly when it is 0).
+- Monitor widgets can also be resized by the right edge (width only) and the bottom edge (height only), besides the corner. The content fills the new proportions (wider graphs, bars and names, more space between rows) instead of being centred with empty margins.
+- The step applies to the visible card, so widgets of equal size line up, and a widget no longer grows over its neighbours or panels. A narrow widget can be made narrower than 160 px.
 
 ## [1.2.0-preview.4] — 2026-12-15
 - System monitor widgets have the same frame as panels: corner radius, border, accent line and corner marker, and the hover/drag highlight. The frame no longer gets thinner or thicker with the widget's size.
